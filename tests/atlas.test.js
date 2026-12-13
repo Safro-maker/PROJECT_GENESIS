@@ -1,7 +1,9 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-require('../src/atlas.js');
+const {roadPlanner} = require('../src/atlas.js');
+const cellAt = (geo, point) => Math.floor(point.x * geo.width) +
+  geo.width * Math.floor(point.y * geo.heightPx);
 
 test('geography is reproducible and seed dependent', () => {
   const geo = Atlas.generate('Elysium');
@@ -9,6 +11,49 @@ test('geography is reproducible and seed dependent', () => {
   assert.deepEqual(twin.regions, geo.regions);
   assert.deepEqual(twin.cells, geo.cells);
   assert.notDeepEqual(Atlas.generate('Utopia').cells, geo.cells);
+});
+
+test('town locations are fixed, unique and on their own land even on one-cell islands', () => {
+  for (const [seed,count,land] of [['Elysium',16,.48],['B',24,.32],['Генезис',8,.6]]) {
+    const geo = Atlas.generate(seed,count,land);
+    const initialRegions = structuredClone(geo.regions);
+    const sites = Atlas.settlementSites(geo);
+    assert.deepEqual(Atlas.settlementSites(geo),sites);
+    assert.deepEqual(geo.regions,initialRegions);
+    for (const r of geo.regions) {
+      const points = [r,...sites[r.id]];
+      assert.equal(points.length,4);
+      assert.equal(new Set(points.map(p=>[p.x,p.y].join(','))).size,4);
+      for (const p of points) assert.equal(geo.cells[cellAt(geo,p)],r.id);
+    }
+  }
+});
+
+test('roads connect both hubs and towns on continuous paths, preferring land over sea', () => {
+  const geo=Atlas.generate();
+  const {width:w,regions}=geo, sites=Atlas.settlementSites(geo);
+  const find=roadPlanner(geo);
+  for (const r of regions) {
+    const neighbors=r.neighbors.filter(j=>j>r.id).map(j=>regions[j]);
+    for (const b of [...neighbors,...sites[r.id]]) {
+      const road=find(r,b);
+      assert.equal(road[0],cellAt(geo,r));
+      assert.equal(road.at(-1),cellAt(geo,b));
+      assert.equal(new Set(road).size,road.length);
+      for(let j=1;j<road.length;j++) {
+        const u=road[j-1],v=road[j];
+        assert.ok(Math.abs((v%w)-(u%w))<=1);
+        assert.ok(Math.abs(Math.floor(v/w)-Math.floor(u/w))<=1);
+      }
+    }
+  }
+  const {heightPx:h}=geo;
+  const a={x:7.5/w,y:10.5/h}, b={x:13.5/w,y:10.5/h};
+  geo.cells.fill(0); geo.ridges.fill(0); geo.height.fill(0);
+  geo.cells[10*w+10]=-1;
+  const detour=find(a,b);
+  assert.ok(detour.every(k=>geo.cells[k]===0));
+  assert.deepEqual(find(a,b),detour);
 });
 
 test('settlements have land, resources and connected routes across generation extremes', () => {

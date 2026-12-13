@@ -1,0 +1,257 @@
+/* Preserve the atlas viewport when the side panels move between docks and sheets. */
+button:focus-visible, select:focus-visible, input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+button {touch-action: manipulation; -webkit-tap-highlight-color: transparent}
+#stage {container-type: inline-size}
+
+@media (max-width: 1279px) {
+  #clock {gap: 5px}
+  .time {gap: 1px}
+  .global b {font-size: 15px}
+  .profile > div {min-width: 0}
+  .profile h2 {overflow-wrap: anywhere}
+  .row.relation small {max-width: 35%}
+}
+
+@media (max-width: 970px) {
+  /* Drawers occupy space instead of covering the selected region. */
+  #left, #right {position: static; flex: none; box-shadow: none}
+  #left {width: 263px}
+  #right {width: 294px}
+  #left:not([hidden]) + #stage .mapTop {left: 10px}
+  #workspace:has(#right:not([hidden])) .mapTop {right: 10px}
+  .mapTop button.role, .feedHead button[data-act=replay] {display: inline-flex}
+  #brand {gap: 5px; padding-inline: 10px}
+  #brand .icon {display: inline-flex}
+  #brand img {display: block; width: 32px}
+  #clock {font-size: 14px; padding-inline: 5px; margin-right: 6px}
+  .global {gap: 6px; padding-inline: 14px}
+  .global + .global:before {left: -14px; margin-right: -6px}
+  .time button {height: 34px; min-width: 32px}
+  .gear {display: flex; padding-inline: 4px}
+  .gear .ib, .profile .ib, .panelHead .ib, .feedHead .ib, .rankFilter .ib {width: 38px; height: 38px}
+  .profile {padding: 10px 8px 10px 14px; gap: 7px}
+  .profile small {line-height: 1.25; display: block; margin-top: 3px}
+  .tabs .ib {height: 40px}
+  .nation {height: 42px; font-size: 14px; padding-inline: 9px 14px; gap: 8px}
+  .nation b {font-size: 12px}
+  .nation .flag {width: 24px}
+  .row.city, .row.relation, .dropdown {min-height: 38px}
+  #popup {max-height: 86dvh; overscroll-behavior: contain}
+  #popup button {min-height: 40px}
+  #hint {max-width: calc(100vw - 24px)}
+  #toast {width: max-content; max-width: 90vw; text-align: center; top: max(115px, 12vh)}
+  .feedHead {padding-inline: 12px; min-height: 40px}
+  .feedHead button:not(.ib) {min-height: 34px}
+  #feed {height: clamp(113px, 18vh, 185px)}
+  .news {padding: 0 15px; min-height: 36px; gap: 9px}
+  .news time {min-width: 70px}
+  #body {overscroll-behavior: contain}
+  dialog {max-height: 94dvh}
+  dialog header {padding: 7px 10px 7px 16px}
+  dialog header .ib {width: 38px; height: 38px}
+  .field input, .field select, .filters input, .filters select {min-height: 38px}
+  .field input[type=checkbox] {min-height: 0}
+  .edits {column-gap: 16px}
+  .edits .field {gap: 6px}
+  .an-root {max-height: none}
+  .an-table {max-height: 39dvh}
+  .an-overview nav button, .an-period button, .an-view button, .an-table th button {min-height: 32px}
+  .an-table .an-add {width: 29px; height: 29px}
+  .an-table th, .an-table td {height: 40px}
+  .an-dates select {height: 32px}
+  .an-main {padding-bottom: 32px}
+  .an-heading {padding-block: 7px}
+  .an-dates {gap: 8px 14px}
+  .an-legend {margin-block: 10px 16px}
+  .an-plot {min-height: clamp(120px, 20dvh, 235px)}
+}
+
+@media (max-width: 690px) {
+  /* Keep the calendar and playback together beneath a single row of metrics. */
+  #top {display: grid; grid-template-columns: auto 1fr 1fr auto; grid-template-rows: 52px 50px; height: auto; padding: 0 9px 5px; column-gap: 8px}
+  #top > i {display: none}
+  #brand {padding-left: 0; gap: 3px; height: 39px; padding-right: 8px}
+  .global.pop, .global.gdp {display: flex; padding: 0; justify-content: center; height: 44px}
+  .global span {font-size: 11px; line-height: 1.45}
+  .global + .global:before {left: -8px; margin-right: -6px}
+  #clock {grid-area: 2 / 1 / 3 / 3; justify-self: start; font-size: 14px; padding-left: 1px; min-height: 40px}
+  #clock .icon:last-child {display: inline-flex}
+  .time {grid-area: 2 / 2 / 3 / 5; justify-self: end; gap: 2px; padding: 3px}
+  .time button {font-size: 13px; min-width: clamp(30px, 9.5vw, 42px); min-height: 36px}
+  .gear {padding: 0}
+  #feed {height: clamp(114px, 20vh, 185px)}
+  .feedHead {padding-inline: 12px 6px; font-size: 13px; gap: 7px}
+  .feedHead button:not(.ib) {padding: 4px; font-size: 12px; gap: 4px}
+  .news {padding: 0 12px; font-size: 12px; gap: 8px}
+  .news time {min-width: 59px}
+  #body .news {padding: 9px; gap: 7px}
+  #body .news strong {min-width: 0}
+  #modal {width: min(96vw, 560px); max-width: none}
+  #modal.analytics, #modal.replay, #modal.history, #modal.markets {width: 98vw}
+  .field {font-size: 13px; gap: 8px}
+  .field output {width: 42px}
+  .field input[type=range] {width: 42%; min-width: 0}
+  .field select, .field input:not([type=range],[type=checkbox]) {font-size: 14px; padding-inline: 6px}
+  .filters select, .filters input {font-size: 13px}
+  .buttons, .participants {flex-wrap: wrap}
+  .buttons .action {flex: 1; padding-inline: 8px}
+  .participants .action {padding-inline: 10px; font-size: 13px}
+  .quickYears {display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px}
+  .quickYears button {min-height: 38px}
+  .slot > button:first-child {gap: 9px; padding-inline: 10px}
+  .slot small {white-space: normal}
+  #geoInfo {font-size: 12px; white-space: normal; margin: 8px 0}
+  #body .note {margin: 8px 0}
+  .controlsPane .buttons {margin-top: 10px}
+  .history #body {height: 82dvh; padding: 10px}
+  #events {margin: 10px -8px 0}
+  #modal.history .filters {display: grid; grid-template-columns: 1fr 1fr; gap: 6px}
+  #query {grid-column: 1 / -1}
+  #modal.history .filters > * {width: 100%; min-width: 0}
+  #body h2 {font-size: 19px}
+  .replayStats, .replayTime {gap: 6px; padding-inline: 10px; flex-wrap: wrap}
+  .replayStats strong {font-size: 15px}
+  .replayStage {height: clamp(240px, 58dvh, 560px)}
+  #pastInfo {left: 8px; top: 8px; padding: 6px 9px; max-width: calc(100% - 16px)}
+  #pastInfo small {font-size: 11px}
+  #fitPast {bottom: 8px; right: 8px}
+  .replayTime {display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 4px 12px; padding-block: 5px}
+  .replayTime small {grid-area: 2 / 3; font: 11px var(--mono); white-space: nowrap}
+  .replayTime small:last-of-type {text-align: right}
+  .replayTime .ib {width: 36px; height: 36px}
+  .track {min-width: 0}
+  .track input {min-width: 0}
+  #pastChanges {font-size: 12px; line-height: 1.7; padding-inline: 12px}
+  .an-main {padding-inline: 12px}
+  .an-overview nav {padding-block: 6px; overscroll-behavior-inline: contain}
+  .an-overview nav button {height: 36px; flex: none}
+  .an-bar {gap: 6px}
+  .an-view button, .an-period button {font-size: 12px}
+  .an-legend {gap: 3px 8px}
+  .an-legend.an-many {display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px}
+  .an-many .an-series {display: flex; align-items: center; gap: 5px; justify-content: space-between}
+  .an-many .an-series strong {margin: 0}
+  .an-plot {margin-left: 55px; margin-right: 13px}
+  .an-grid span {right: calc(100% + 6px)}
+  .an-tip {padding: 6px 8px; font-size: 11px}
+  .an-tip div {gap: 4px}
+  .an-tip span {padding-left: 4px}
+  .an-heading {padding-inline: 10px}
+  .an-dates {gap: 4px 8px; flex: 1}
+  .an-dates button {height: 32px}
+}
+
+@media (max-width: 610px), (max-width: 740px) and (orientation: portrait) {
+  #workspace {flex-direction: column}
+  #workspace:has(aside:not([hidden])) + #feed,
+  #workspace:has(aside:not([hidden])) [data-act="bottom"] {display: none}
+  #left, #right {width: 100%; border: 0; border-top: 1px solid #354960; height: clamp(280px, 49dvh, 550px)}
+  #left {order: 2}
+  .rankFilter {margin: 0 12px 7px}
+  .panelHead {height: 40px}
+  #leftFoot, .command {padding: 8px 12px}
+  #right .profile {padding: 6px 10px 6px 14px}
+  .profile h2 {font-size: 17px}
+  #detail {padding: 6px 14px 12px}
+}
+
+@media (max-width: 530px) {
+  .dawn:after {content: ""; position: absolute; inset: 0; background: linear-gradient(180deg,#040b1355 15%,#030b16b8 35%,transparent 68%)}
+  .titleBlock {top: 47%}
+  .strap {color: #cfdeee; text-shadow: 0 1px 5px #000; font-size: clamp(9px, 2.45vw, 12px)}
+  .version span {display: inline}
+  .feedHead button[data-act=replay] {font-size: 0; justify-content: center; width: 35px; gap: 0}
+  .feedHead button[data-act=replay] .icon {width: 18px; height: 18px}
+  .an-table table {min-width: 0; font-size: 12px}
+  .an-table th:nth-child(1), .an-table td:nth-child(1) {padding-left: 7px; width: 41px}
+  .an-table th:nth-child(2), .an-table td:nth-child(2) {display: none}
+  .an-table th:nth-child(3), .an-table td:nth-child(3) {padding-inline: 3px}
+  .an-table .an-country {gap: 6px; font-size: 12px}
+  .an-country > svg:last-child {display: none}
+  .an-table .flag {width: 20px; height: auto}
+  .an-table th:nth-child(5) {width: 28%}
+  .an-table th:nth-child(6) {width: 24%}
+  .an-table th, .an-table td, .an-table th:nth-child(6), .an-table td:nth-child(6) {padding-inline: 4px}
+  .an-table th button {font-size: 10px; gap: 2px; white-space: normal; text-align: right; line-height: 1.15; overflow-wrap: anywhere}
+  .an-table td {font-variant-numeric: tabular-nums}
+  .an-dates h4 {display: none}
+  .an-dates button:last-of-type {margin-left: auto}
+}
+@media (max-width: 370px) {
+  .global b {font-size: 13px}
+  .gear .ib {width: 34px}
+  #brand img {width: 26px}
+  #brand {padding-right: 3px; gap: 1px}
+  #clock {font-size: 12px}
+  #clock .icon:last-child, .feedHead > .icon {display: none}
+  .time {gap: 1px}
+  .time button {min-width: 30px; font-size: 12px}
+  .an-table .flag {display: none}
+  .an-table td {font-size: 11px}
+}
+
+@container (max-width: 590px) {
+  .mapTop, .mapFoot {gap: 6px}
+  .mapTop {top: 9px}
+  .mapFoot {bottom: 9px}
+  .mapTop button.glass {display: flex; font-size: 12px; gap: 6px; padding-inline: 8px}
+  .mapTop .ib.glass, .mapFoot .ib.glass, .zoom .ib {width: 38px; padding: 0}
+  .legend {padding: 6px 9px}
+  .legend span {font-size: 10px}
+}
+@container (max-width: 435px) {
+  .mapTop button.role {font-size: 0; gap: 0; width: 55px; justify-content: space-around}
+  .mapFoot .legend {position: absolute; bottom: 44px; left: 0; max-width: 100%}
+}
+@container (max-width: 355px) {
+  .mapTop button.role {width: 38px}
+  .mapTop button.role .icon:last-child {display: none}
+  .mapTop button.glass {gap: 3px; padding-inline: 5px}
+  .mapTop, .mapFoot {gap: 3px}
+}
+
+@media (max-height: 540px) {
+  #landing {overflow-y: auto}
+  .titleBlock {position: relative; top: auto; transform: none; width: min(65vw, 370px); padding: 20px 0}
+  .titleBlock nav {margin: 20px 0 0; width: 86%; gap: 6px}
+  .menuItem {height: 41px; font-size: 14px}
+  .version {display: none}
+  .corner {top: 15px; right: 15px; flex-direction: column}
+  dialog {max-height: 97dvh}
+  dialog header {padding-block: 3px}
+  .history #body {height: 80dvh}
+  .an-table {max-height: none}
+}
+@media (max-height: 540px) and (max-width: 970px) {
+  #top {height: 46px; display: flex; gap: 0; padding: 0 5px}
+  #top > i {display: block}
+  #brand {padding: 0 6px 0 0}
+  #clock {font-size: 13px; padding-inline: 4px; margin: 0 5px}
+  .time button {min-height: 30px; height: 30px}
+  #feed {height: 73px}
+  .feedHead {min-height: 34px}
+  .feedHead .ib {height: 32px}
+  #workspace:has(aside:not([hidden])) + #feed,
+  #workspace:has(aside:not([hidden])) [data-act="bottom"] {display: none}
+  #workspace {flex-direction: row}
+  #left, #right {width: min(54vw, 265px); height: auto; border-top: none}
+  #left {order: 0}
+  #right .profile {padding-block: 6px}
+  #leftFoot, .command {padding: 6px}
+  .mapTop {top: 7px}
+  .mapFoot {bottom: 7px}
+  .mapTop .glass:not(.ib) {font-size: 0; gap: 5px; width: auto; padding: 0 7px}
+}
+@media (max-height: 540px) and (max-width: 690px) {
+  .global.pop, .global.gdp {display: none}
+}
+@media (max-height: 540px) and (max-width: 560px) {
+  .gear, #brand .icon {display: none}
+  #clock {font-size: 12px; padding: 0}
+  #clock .icon {display: none}
+  .time button {min-width: 28px}
+  #left, #right {position: absolute; top: 0; bottom: 0; width: min(100%, 300px)}
+}

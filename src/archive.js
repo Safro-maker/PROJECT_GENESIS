@@ -1,7 +1,7 @@
 // The same envelope is used by IndexedDB slots and exported files.
 (() => {
   'use strict'
-  const version = 1
+  const version = 2
   const hash = data => {
     let h = 2166136261
     for (let i=0;i<data.length;i++) h = Math.imul(h ^ data.charCodeAt(i),16777619)
@@ -22,16 +22,33 @@
     if(typeof frame.borders!=='string'||frame.borders.length!==s.regions.length||
       !Array.isArray(frame.residents)||frame.residents.length!==s.regions.length)return false
     const capitals=new Set()
-    for(let i=0;i<frame.borders.length;i++){
-      const code=frame.borders.charCodeAt(i)-48
-      if(code<0||code>63||!frame.nations[code&31]||!Number.isFinite(frame.residents[i]))return false
-      if(code>=32) capitals.add(code&31)
+    if(frame.market!==undefined){
+      const {prices,supply,demand,ids,routes}=frame.market
+      const live=frame.nations.flatMap((n,i)=>n?[i]:[])
+      if(!['food','ore','energy'].every(k=>[prices,supply,demand].every(o=>Number.isFinite(o[k])&&o[k]>=0))||
+        !Array.isArray(ids)||ids.length!==live.length||!ids.every((id,i)=>id===live[i])||
+        !Array.isArray(routes)||routes.length!==ids.length*(ids.length-1)/2||
+        !routes.every(v=>Number.isSafeInteger(v)&&v>=0&&v%8<6))return false
     }
+    if(frame.roads!==undefined&&(!Array.isArray(frame.roads)||frame.roads.length!==s.regions.length||
+      !frame.roads.every(v=>Number.isInteger(v)&&v>=0&&v<=100)))return false
+    let towns=0
+    for(let i=0;i<frame.borders.length;i++){
+      const code=frame.borders.charCodeAt(i)-256
+      if(code<0||!frame.nations[code>>1]||!Number.isFinite(frame.residents[i]))return false
+      if(code&1){
+        if(capitals.has(code>>1))return false
+        capitals.add(code>>1)
+      }
+      if(frame.towns)for(const t of s.regions[i].towns)if(t.founded<=frame.month)towns++
+    }
+    if(frame.towns!==undefined&&(!Array.isArray(frame.towns)||frame.towns.length!==towns||
+      !frame.towns.every(v=>Number.isSafeInteger(v)&&v>=0)))return false
     return frame.nations.every((n,i)=>!n||capitals.has(i))
   }
   function decode(raw) {
     const item = JSON.parse(raw)
-    if (item.format !== 'genesis' || item.version !== version) throw Error('version')
+    if (item.format !== 'genesis' || ![1,version].includes(item.version)) throw Error('version')
     if (typeof item.data !== 'string' || hash(item.data) !== item.hash) throw Error('checksum')
     const result = JSON.parse(item.data,(k,v)=>{
       if (['__proto__','constructor','prototype'].includes(k) || typeof v==='number' && !Number.isFinite(v)) throw Error('data')
@@ -42,10 +59,9 @@
     if (!Number.isInteger(s.month)||s.month<0||!Number.isInteger(s.rng)||
       typeof s.seed!=='string'||s.seed.length>64||!Number.isInteger(s.count)||!within(s.count,8,24)||
       !within(s.land,.31,.61)||!within(s.temperature,-5,5)||
-      !Array.isArray(s.nations)||!within(s.nations.length,s.count,32)||
+      !Array.isArray(s.nations)||!within(s.nations.length,s.count,64)||
       !Array.isArray(s.regions)||!within(s.regions.length,s.count,500)||
       ![s.history,s.events,s.links,s.agents].every(Array.isArray)||!s.history.length||s.history.length>1200||s.events.length>1200||
-      !s.history.every((frame,i)=>checkFrame(s,frame)&&(!i||s.history[i-1].month<frame.month))||
       !s.events.every(e=>Number.isSafeInteger(e.id)&&Number.isSafeInteger(e.month)&&Number.isInteger(e.a)&&s.nations[e.a]&&
         (e.b==null||Number.isInteger(e.b)&&s.nations[e.b])&&Array.isArray(e.title)&&Array.isArray(e.detail)&&
         ['politics','conflict','trade','science','nature','society','economy'].includes(e.type))||
@@ -59,6 +75,14 @@
       !s.regions.every((r,i)=>r.id===i&&Number.isInteger(r.owner)&&s.nations[r.owner]?.alive&&Number.isFinite(r.pop)&&Array.isArray(r.neighbors)
         &&r.neighbors.every(j=>Number.isInteger(j)&&s.regions[j]))
     ) throw Error('data')
+    if(item.version===1)Engine.upgrade(s)
+    if(!s.regions.every(r=>within(r.roads,0,100)&&within(r.expansion,0,100)&&
+      Array.isArray(r.towns)&&r.towns.length<=3&&r.towns.every(t=>Array.isArray(t.name)&&within(t.pop,0,r.pop)&&
+        Number.isSafeInteger(t.founded)&&t.founded>=0&&t.founded<=s.month)&&r.towns.reduce((a,t)=>a+t.pop,0)<=r.pop)||
+      !s.nations.every(n=>within(n.roads,0,100)&&within(n.transport,0,6)&&
+        (n.priority===null||Number.isInteger(n.priority)&&s.regions[n.priority]?.owner===n.id))||
+      !s.history.every((frame,i)=>checkFrame(s,frame)&&(!i||s.history[i-1].month<frame.month))
+    )throw Error('data')
     return result
   }
   let db

@@ -37,6 +37,7 @@
   const pct=v=>fmt(v)+'%'
   const date=(m,long=false)=>t(long?'Январь Февраль Март Апрель Май Июнь Июль Август Сентябрь Октябрь Ноябрь Декабрь':'Янв Фев Мар Апр Май Июн Июл Авг Сен Окт Ноя Дек',long?'January February March April May June July August September October November December':'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec').split(' ')[m%12]+' '+(2000+Math.floor(m/12))
   const words={
+    markets:['Мировые рынки','World markets'],roads:['Дороги','Roads'],freight:['Загрузка путей','Route load'],
     replay:['История границ','Border history'],
     advance:['Промотать время','Fast forward'],
     republic:['Республика','Republic'],federation:['Федерация','Federation'],monarchy:['Монархия','Monarchy'],council:['Совет','Council'],autocracy:['Автократия','Autocracy'],
@@ -53,7 +54,9 @@
   const icons={gdp:'Coins',pop:'Users',tech:'Cpu',life:'HeartPulse',stability:'Scale',territory:'Map',political:'Flag',geographic:'MountainSnow',economy:'ChartNoAxesCombined',population:'Users',climate:'Thermometer',resources:'Pickaxe',diplomacy:'Handshake',trade:'Ship',politics:'Landmark',conflict:'Swords',science:'FlaskConical',nature:'CloudSun',society:'Users',observer:'Eye',ruler:'Crown',god:'Sparkles',overview:'Globe',cities:'Building2',analytics:'ChartSpline',history:'History',settings:'Settings',load:'FolderOpen',save:'Save',create:'Earth',menu:'Menu',keys:'Keyboard',mode:'Orbit',policy:'SlidersHorizontal',edit:'Sparkles',resume:'Play'}
   icons.replay='Map'
   icons.advance='FastForward'
-  const modes=['political','geographic','economy','population','climate','resources','tech','diplomacy','life','trade']
+  icons.markets='ChartNoAxesCombined'
+  icons.transport='Route'
+  const modes=['political','geographic','economy','population','climate','resources','tech','diplomacy','life','trade','transport']
   const types=['all','economy','society','politics','conflict','trade','science','nature']
   const metrics=['gdp','pop','tech','stability','life','territory']
   const roles=['observer','god','ruler']

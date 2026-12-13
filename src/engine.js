@@ -36,6 +36,14 @@
     '#52a5b6','#be856f','#8a78b5','#70b89a','#c48799','#6e95b4','#ae9851','#6b9b70',
     '#bf9fc0','#6bbfc6','#c66b43','#82955c','#7eaac1','#bd806d','#c9ad68','#a57eb5'];
   const syllables = str => str.split(' ').map(s=>s.split('/'));
+  // Successor countries have a separate deck. Adding names does not reshuffle founding nations.
+  names.push(...syllables('Севрия/Sevria Агатон/Agaton Роэль/Roel Тория/Toria Варна/Varna Астера/Astera Каирос/Kairos Этана/Etana Корида/Korida Нимея/Nimea Фелисия/Felicia Дорвик/Dorvik Антера/Antera Галис/Galis Орса/Orsa Мирен/Miren Ильвара/Ilvara Кедрия/Kedria Сондра/Sondra Ланкор/Lankor Терен/Teren Йоста/Yosta Рувия/Ruvia Велин/Velin Ивера/Ivera Шария/Sharia Арония/Aronia Борея/Borea Мистра/Mistra Зефир/Zephyr Арден/Arden Каллия/Kallia'));
+  hues.push('#64a3b8','#a05a83','#a1b374','#5d6ec0','#c48772','#bd9952','#578b75','#a98dbf',
+    '#72975c','#4aa0a5','#ce7663','#9285ae','#a79c56','#79a6c8','#cb9372','#ac6596',
+    '#73bc99','#bc7759','#8c8acc','#a05367','#b8a670','#72b764','#61aecb','#c17599',
+    '#4c9781','#d1b571','#c34f51','#8675b5','#808dbd','#5f9794','#c49b81','#9e9d57');
+  const townRoots=syllables('Ар/Ar Бел/Bel Вас/Vas Грей/Grey Дей/Day Жар/Zhar Ис/Is Кай/Kai Ло/Lo Ман/Man Нор/Nor Ори/Ori Пел/Pel Ри/Ri Сен/Sen Три/Tri Ун/Un Фи/Fi Хель/Hel Цер/Cer Чен/Chen Шен/Shen Эл/El Юр/Yur Ян/Yan Бру/Brü Ви/Vi Дол/Dol Кир/Kir Май/May Соль/Sol Эн/En');
+  const townEndings=syllables('бург/burg вуд/wood глен/glen дам/dam фельд/feld шир/shire холм/holm порт/port брук/brook фар/far таун/ton вал/vale форт/fort мир/mir вей/way верн/vern лад/lad честер/chester град/grad бор/bor');
   const roots = syllables('Ал/Al Вен/Ven Ир/Ir Мар/Mar Дан/Dan Сил/Sil Тал/Tal Ли/Li Рай/Rai Ор/Or Нев/Nev Ро/Ro Каль/Cal Эль/El Зе/Ze Дар/Dar Со/So Фар/Far Лей/Lei Кер/Ker Юн/Yun');
   const endings = syllables('дар/dar вер/ver вина/vina он/on алин/alin сир/sir гард/gard вин/vin лиш/lish рен/ren мара/mara сон/son вель/vel эль/el авия/avia мор/mor лет/let дон/don');
   const firstNames = syllables('Элиас/Elias Лина/Lina Илай/Eli Алан/Alan Мария/Maria Селин/Celine Эрик/Erik Артур/Arthur Ария/Aria Ирис/Iris Леон/Leon Кира/Kira Ник/Nick Майя/Maia Лейла/Leila Адам/Adam');
@@ -72,6 +80,12 @@
     }
     return b;
   }
+  const successors=seed=>shuffle({rng:hash(seed+'/successors')},names.map((_,i)=>i).slice(32));
+  // 619 and 640 are coprime. A seed-specific permutation without collisions.
+  function townName(s,region,index){
+    const key=((region*3+index)*619+hash(s.seed+'/places'))%(townRoots.length*townEndings.length);
+    return join(townRoots[key%townRoots.length],townEndings[Math.floor(key/townRoots.length)]);
+  }
 
   function record(s,type,a,title,detail,b=null,cause=null) {
     const event={id:++s.nextEvent,month:s.month,type,a:a.id,title,detail};
@@ -92,6 +106,7 @@
     const young=between(s,.18,.32), old=between(s,.07,.17);
     return {
       id,name:names[index],color:hues[id],alive:true,gov:pick(s,govs),culture:pick(s,cultures),
+      roads:0,transport:2,priority:null,
       leader:leader(s),term:12+Math.floor(random(s)*49),focus:pick(s,fields),
       taxes:Math.round(between(s,23,37)),research:Math.round(between(s,2,6)),welfare:Math.round(between(s,10,19)),
       stability:between(s,51,88),health:between(s,48,85),education:between(s,42,82),inequality:between(s,24,52),
@@ -138,6 +153,8 @@
   function totals(n,regions) {
     n.pop=sum(regions,r=>r.pop);
     n.territory=regions.length;
+    n.roads=sum(regions,r=>r.roads*r.pop)/Math.max(.001,n.pop);
+    if(n.priority!==null&&!regions.some(r=>r.id===n.priority))n.priority=null;
     n.minority=sum(regions,r=>r.culture[0]===n.culture[0]?0:r.pop)/Math.max(.001,n.pop);
     for(const k of goods) n.resources[k]=mean(regions,r=>r[k]);
     n.tech=mean(fields,k=>n.fields[k]);
@@ -146,7 +163,7 @@
     if(!Array.isArray(regions)||!Number.isInteger(count)||count<2||count>24) throw new Error('Invalid geography');
     const s={seed:String(seed),count,land,temperature,month:0,rng:hash(seed),regions:[],nations:[],links:[],
       agents:[],events:[],history:[],prices:{...basePrice},player:null,nextEvent:0,transfers:0};
-    s.deck=shuffle(s,names.map((_,i)=>i));
+    s.deck=shuffle(s,names.map((_,i)=>i).slice(0,32)).concat(successors(s.seed));
     s.nations=Array.from({length:count},(_,i)=>nation(s,i));
     const cityDeck=shuffle(s,roots.flatMap(root=>endings.map(end=>join(root,end))));
     const taken=new Set([...capitals,...names].map(pair=>pair[0]));
@@ -160,7 +177,7 @@
       const capacity=between(s,23,65)*clamp(1.13-Math.abs(r.climate-19)*.012,.45,1.1)*(.78+.22*r.food);
       // Canonicalize signed zero so a JSON round trip preserves strict equality.
       return {...r,climate:r.climate+0,neighbors:[...r.neighbors],name:cities[i],capital:false,capacity,culture:s.nations[r.owner].culture,
-        pop:capacity*between(s,.44,.91),damage:0};
+        pop:capacity*between(s,.44,.91),damage:0,towns:[],expansion:0,roads:initialRoads(r,s.nations[r.owner])};
     });
     const groups=collect(s);
     for(const n of s.nations){
@@ -185,6 +202,8 @@
     return s;
   }
 
+  const terrainCost=r=>r.biome==='mountain'?11:r.biome==='tundra'?8:r.biome==='desert'?6:r.biome==='forest'?3:0;
+  const initialRoads=(r,n)=>clamp(14+.46*n.fields.transport+.17*n.education+.8*Math.min(9,r.neighbors.length)-terrainCost(r),10,85);
   const barrier = {peace:.7,trade:.94,alliance:1,dispute:.36,sanction:.05,war:0};
   const damage = r=>1-r.damage;
   function production(s,n,regions) {
@@ -221,14 +240,22 @@
     for(const l of s.links) {
       const a=s.nations[l.a], b=s.nations[l.b];
       const logistics=(a.fields.transport+b.fields.transport)/200;
-      l.access=barrier[l.status]*clamp(1-l.distance*(.53-.35*logistics)+.08*l.neighbors,.36,1);
+      const roads=Math.min(a.roads,b.roads)/100;
+      const reach=clamp(1-l.distance*(.53-.35*logistics)+.08*l.neighbors,.36,1);
+      l.access=barrier[l.status]*clamp(reach*(.85+.28*roads),.25,1);
+      // One shared goods corridor per bilateral link. Services use no physical capacity.
+      l.capacity=Math.min(a.pop,b.pop)/live.length*(.16+1.22*roads+.32*logistics)*reach;
+      l.freight=0;
+      l.cargo ||= {food:0,ore:0,energy:0};
+      l.cargo.food=l.cargo.ore=l.cargo.energy=0;
       const volume=.205*l.access*Math.min(a.gdp,b.gdp)/live.length;
       a.imports+=volume; b.imports+=volume;
       a.exports+=volume; b.exports+=volume;
       l.trade=2*volume;
       l.migration=0;
     }
-    for(const k of goods) {
+    // Perishables, then essential energy, then industrial ore.
+    for(const k of ['food','energy','ore']) {
       const price=s.prices[k]*({food:.013,ore:.027,energy:.024})[k];
       for(let pass=0;pass<2;pass++){
         let supply=0,demand=0;
@@ -243,7 +270,9 @@
           let a=s.nations[l.a], b=s.nations[l.b];
           if(a.available<0) { const other=b; b=a; a=other; }
           if(a.available<=0||b.available>=0||!l.access) continue;
-          const amount=-a.available*b.available*l.access/size;
+          const amount=Math.min(-a.available*b.available*l.access/size,Math.max(0,l.capacity-l.freight));
+          l.freight+=amount;
+          l.cargo[k]+=a.id===l.a?amount:-amount;
           const revenue=amount*price;
           a.net[k]-=amount; b.net[k]+=amount;
           a.exports+=revenue; b.imports+=revenue; l.trade+=revenue;
@@ -281,14 +310,14 @@
       n.capitalStock=mix(n.capitalStock,investment,.012);
       const workforce=(1-n.unemployment*.01)*n.ages[1];
       const productivity=(4+.24*f.industry+.17*f.computing+.12*n.education+.08*f.transport)*
-        (.65+.005*n.health)*n.capitalStock*n.efficiency;
+        (.65+.005*n.health)*n.capitalStock*n.efficiency*(.93+.0014*n.roads);
       const real=pop*workforce*productivity*1.52*clamp(1-pressure*.84+balance,.22,1.25);
       n.gdp=Math.max(pop*1.6,mix(gdp,real,.042));
       const scarcity=(1-n.gdp/gdp)*65+16*pressure;
       n.inflation=mix(n.inflation,clamp(2+scarcity+Math.max(0,n.debt/gdp-.9)*6,-4,45),.12);
     }
     const income=n.gdp*n.taxes*.01;
-    const costs=n.gdp*(.091+.01*(n.welfare+n.research)+.052*n.war+.0011*n.unemployment+.028*(n.crisis>0));
+    const costs=n.gdp*(.071+.01*(n.welfare+n.research+n.transport)+.052*n.war+.0011*n.unemployment+.028*(n.crisis>0));
     const interest=n.debt*(.012+Math.max(0,n.inflation)*.0015);
     n.budget=income-costs-interest;
     if(!init) n.debt=Math.max(0,n.debt-n.budget/12);
@@ -347,13 +376,48 @@
       n.ages=[child/(1+delta),1-(child+old)/(1+delta),old/(1+delta)];
       const target=n.pop*(1+delta);
       for(const r of regions) {
-        const share=r.capacity*damage(r)/Math.max(.001,homes);
+        const share=housing(r)/Math.max(.001,homes);
+        const previous=r.pop;
         r.pop=Math.max(.001,target*mix(r.pop/n.pop,share,.0045));
+        // Satellite residents are part of the regional census. The hub holds the remainder.
+        for(const [index,town] of r.towns.entries()){
+          const attraction=clamp(.035+.0012*r.roads+.02*(r.ore+r.energy-2)-.012*index-.16*r.damage-.0015*n.unemployment,.012,.16);
+          town.pop=r.pop*mix(town.pop/previous,attraction,.012);
+        }
       }
       totals(n,regions);
     }
   }
-  const sumHousing=regions=>sum(regions,r=>r.capacity*damage(r));
+  const housing=r=>r.capacity*damage(r)*(.96+.0008*r.roads+.036*r.towns.length);
+  const sumHousing=regions=>sum(regions,housing);
+  const townLimit=r=>Math.min(3,Math.floor(r.area/30));
+  function infrastructure(s,n,regions){
+    const priority=n.priority!=null&&regions.length>1;
+    for(const r of regions){
+      // Priority redirects one quarter of the national programme. It creates no extra spending.
+      const share=priority ? .75+(r.id===n.priority ? .25*regions.length : 0) : 1;
+      const maintenance=n.transport*share*(1-.35*r.damage);
+      const target=clamp(7+13*maintenance+.25*n.fields.transport+.1*n.stability+
+        (r.capital?6:0)-terrainCost(r)-r.damage*30-n.war*3-(n.crisis?5:0),4,99);
+      r.roads=mix(r.roads,target,.010);
+      const k=r.towns.length;
+      if(k>=townLimit(r))continue;
+      const density=r.pop/r.capacity;
+      const appeal=density+.004*r.roads+.05*(r.ore+r.energy-2)+.002*n.life
+        -.006*n.unemployment-.56*r.damage-n.hunger-.07*n.war-.22*k;
+      const viable=r.roads>=32&&r.pop>=8*(k+1)&&!n.crisis&&n.stability>35;
+      r.expansion=clamp(r.expansion+(viable?(appeal-1)*2.6:-.32));
+      if(r.expansion<100)continue;
+      const town={name:townName(s,r.id,k),pop:r.pop*.018,founded:s.month};
+      r.towns.push(town);
+      r.expansion=0;
+      const entry=record(s,'society',n,['Основан город • '+town.name[0],'New town • '+town.name[1]],
+        ['Рост населения и развитие дорог привели к основанию города в регионе '+r.name[0]+'. В него переселились '+Math.round(town.pop*1000)+' тыс. жителей региона.',
+         'Population pressure and road improvements led to a new settlement in '+r.name[1]+'. '+Math.round(town.pop*1000)+' thousand residents moved from the regional hub.']);
+      entry.region=r.id; entry.town=k;
+    }
+    n.roads=sum(regions,r=>r.roads*r.pop)/n.pop;
+  }
 
   function research(s,live) {
     // Specialist careers have individual learning, retirement and relocation.
@@ -411,7 +475,10 @@
     const scienceGoal=clamp(1.7+n.ambition*5+.05*(65-n.tech)-1.2*n.debt/n.gdp,1,9);
     n.welfare=clamp(n.welfare+Math.sign(Math.round(welfareGoal)-n.welfare),5,28);
     n.research=clamp(n.research+Math.sign(Math.round(scienceGoal)-n.research),1,10);
-    const target=n.welfare+n.research+10+2*(n.gov==='autocracy')+5*n.war+6*(n.debt/n.gdp-.37);
+    n.transport=clamp(Math.round(2.2+.034*(55-n.roads)+6*n.shortage+.65*n.ambition-n.debt/n.gdp),1,5);
+    const worst=s.regions.filter(r=>r.owner===n.id).sort((a,b)=>a.roads-b.roads)[0];
+    n.priority=worst&&n.roads-worst.roads>10?worst.id:null;
+    const target=n.welfare+n.research+n.transport+8+2*(n.gov==='autocracy')+5*n.war+6*(n.debt/n.gdp-.37);
     n.taxes=clamp(n.taxes+clamp(Math.round(target-n.taxes),-2,2),10,48);
     if(n.health<50) n.focus='medicine';
     else if(n.net.energy<-.1*n.pop) n.focus='energy';
@@ -655,6 +722,28 @@
     if(s.history.length>1200) s.history=s.history.filter((_,i)=>i>=600||i%2===0);
   }
 
+  // Store the lower triangle in local, dense id order even after countries disappear.
+  // Low three bits carry the treaty code. The amount is rounded to $1 million.
+  const pairIndex=(i,j)=>Math.max(i,j)*(Math.max(i,j)-1)/2+Math.min(i,j);
+  function marketSnapshot(s,live){
+    const ids=live.map(n=>n.id), index=[];
+    ids.forEach((id,i)=>index[id]=i);
+    const routes=new Array(live.length*(live.length-1)/2);
+    for(const l of s.links){
+      routes[pairIndex(index[l.a],index[l.b])]=Math.round(l.trade*1000)*8+statusCodes.indexOf(l.status);
+    }
+    return {prices:obj(goods,k=>round(s.prices[k])),
+      supply:obj(goods,k=>round(sum(live,n=>n.production[k]))),
+      demand:obj(goods,k=>round(sum(live,n=>n.demand[k]))),ids,routes};
+  }
+  function routeAt(frame,a,b){
+    const snap=frame?.market;
+    if(!snap||a===b)return null;
+    const i=snap.ids.indexOf(a), j=snap.ids.indexOf(b);
+    if(i===-1||j===-1)return null;
+    const value=snap.routes[pairIndex(i,j)];
+    return {trade:Math.floor(value/8)/1000,status:statusCodes[value%8]};
+  }
   function stats(s) {
     const live=s.nations.filter(n=>n.alive);
     const pop=sum(live,n=>n.pop);
@@ -662,20 +751,25 @@
     const world={pop:round(pop),gdp:round(sum(live,n=>n.gdp)),territory:s.transfers,trade:round(sum(live,n=>n.exports))};
     for(const k of indices) world[k]=round(sum(live,n=>n[k]*n.pop)/pop);
     const keys=['pop','gdp','trade','territory',...indices];
-    // One character packs a permanent nation id (5 bits) and the capital flag.
-    const borders=s.regions.map(r=>String.fromCharCode(48+r.owner+(r.capital?32:0))).join('');
+    // Consecutive code points above U+0100. Even = hub, odd = capital.
+    const borders=s.regions.map(r=>String.fromCharCode(256+2*r.owner+Number(r.capital))).join('');
     const residents=s.regions.map(r=>Math.round(r.pop*100));
-    return {month:s.month,world,borders,residents,nations:s.nations.map(n=>n.alive?obj(keys,k=>round(n[k])):null)};
+    const towns=s.regions.flatMap(r=>r.towns.map(t=>Math.round(t.pop*1000)));
+    const roads=s.regions.map(r=>Math.round(r.roads));
+    return {month:s.month,world,borders,residents,towns,roads,market:marketSnapshot(s,live),
+      nations:s.nations.map(n=>n.alive?obj(keys,k=>round(n[k])):null)};
   }
 
   function historicalMap(s,frame) {
     const nations=s.nations.map(n=>({id:n.id,name:n.name,color:n.color,alive:!!frame.nations[n.id],
       capital:-1,...frame.nations[n.id]}));
+    let pos=0;
     const regions=s.regions.map((r,i)=>{
-      const code=frame.borders.charCodeAt(i)-48;
-      const owner=code&31, capital=code>=32;
+      const code=frame.borders.charCodeAt(i)-256;
+      const owner=code>>1, capital=!!(code&1);
       if(capital) nations[owner].capital=i;
-      return {...r,owner,capital,pop:frame.residents[i]/100};
+      const towns=frame.towns?r.towns.filter(t=>t.founded<=frame.month).map(t=>({...t,pop:frame.towns[pos++]/1000})):[];
+      return {...r,owner,capital,towns,roads:frame.roads?.[i],pop:frame.residents[i]/100};
     });
     return {nations,regions,links:[],month:frame.month};
   }
@@ -686,7 +780,10 @@
       s.month++;
       for(const r of s.regions) r.damage*=.968;
       const groups=collect(s), live=s.nations.filter(n=>n.alive);
-      for(const n of live) shock(s,n,groups[n.id]);
+      for(const n of live){
+        shock(s,n,groups[n.id]);
+        infrastructure(s,n,groups[n.id]);
+      }
       market(s,groups);
       for(const n of live) { accounts(n); society(n); }
       demographics(s,live,groups);
@@ -703,15 +800,21 @@
     const n=s.nations[id];
     if(!n?.alive) throw new Error('Invalid nation');
     const regions=s.regions.filter(r=>r.owner===id);
-    const limits={taxes:[10,48],research:[1,10],welfare:[5,28],debt:[0,1e7],stability:[0,100]};
+    const limits={taxes:[10,48],research:[1,10],welfare:[5,28],transport:[0,6],debt:[0,1e7],stability:[0,100]};
     const numeric=k=>Number.isFinite(patch[k]);
     if(govs.includes(patch.gov)) n.gov=patch.gov;
     if(fields.includes(patch.focus)) n.focus=patch.focus;
+    if(patch.priority===null||regions.some(r=>r.id===patch.priority))n.priority=patch.priority;
     for(const [k,bounds] of Object.entries(limits)) if(numeric(k)) n[k]=clamp(patch[k],...bounds);
     for(const r of regions) {
       for(const k of goods) if(numeric(k)) r[k]=clamp(patch[k],.1,3);
       if(numeric('temperature')) r.climate=clamp(r.climate+clamp(patch.temperature,-10,10),-55,65);
-      if(numeric('pop')) r.pop*=clamp(patch.pop,.1,1e5)/n.pop;
+      if(numeric('roads'))r.roads=clamp(patch.roads);
+      if(numeric('pop')){
+        const factor=clamp(patch.pop,.1,1e5)/n.pop;
+        r.pop*=factor;
+        for(const town of r.towns)town.pop*=factor;
+      }
     }
     if(numeric('tech')) for(const k of fields) n.fields[k]=clamp(patch.tech);
     if(numeric('gdp')) {
@@ -722,6 +825,7 @@
     refresh(s);
     const labels=s.player===id?['Новая программа • ','Policy change • ']:['Вмешательство • ','Intervention • '];
     const changes={
+      transport:['Расходы на дороги','Road spending','%'],roads:['Дороги','Road quality'],
       taxes:['Налоги','Taxes','%'],welfare:['Социальные расходы','Welfare','%'],research:['Наука','Research','%'],
       stability:['Стабильность','Stability'],tech:['Технологии','Technology'],debt:['Госдолг','Debt',' млрд $',' $bn'],
       gdp:['ВВП','GDP',' млрд $',' $bn'],pop:['Население','Population',' млн',' M'],
@@ -729,6 +833,7 @@
     };
     const details=[0,1].map(lang=>{
       const entries=[];
+      if(patch.priority!==undefined)entries.push((lang?'Road priority — ':'Приоритет дорог — ')+(s.regions[n.priority]?.name[lang]||(lang?'all regions':'все регионы')));
       if(fields.includes(patch.focus)) entries.push((lang?'Priority — ':'Приоритет — ')+fieldNames[fields.indexOf(n.focus)][lang]);
       if(govs.includes(patch.gov)) entries.push((lang?'Government — ':'Правление — ')+govNames[govs.indexOf(n.gov)][lang]);
       for(const [k,v] of Object.entries(changes)) if(numeric(k)){
@@ -742,5 +847,27 @@
     return n;
   }
 
-  globalThis.Engine={create,step,stats,historicalMap,edit,diplomacy,govs:[...govs],fields:[...fields]};
+  function upgrade(s){
+    // Preserve legacy population, budgets and previous observations. No RNG draw and
+    // no fabricated historical market/town readings. New dynamics start next month.
+    if(s.deck.length===32)s.deck.push(...successors(s.seed));
+    for(const frame of s.history){
+      if(frame.borders!==undefined)frame.borders=Array.from(frame.borders,ch=>{
+        const old=ch.charCodeAt(0)-48;
+        if(old<0||old>63)throw Error('data');
+        return String.fromCharCode(256+2*(old&31)+(old>>5));
+      }).join('');
+    }
+    for(const r of s.regions){
+      r.roads=initialRoads(r,s.nations[r.owner]);r.towns=[];r.expansion=0;
+    }
+    const groups=collect(s);
+    for(const n of s.nations){
+      n.transport=2;n.priority=null;
+      totals(n,groups[n.id]);
+    }
+    refresh(s);
+  }
+
+  globalThis.Engine={create,step,stats,routeAt,historicalMap,edit,diplomacy,upgrade,townLimit,govs:[...govs],fields:[...fields]};
 })();

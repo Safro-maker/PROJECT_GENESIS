@@ -32,7 +32,7 @@
     $('ranking').innerHTML='<div class="panelHead">'+icon('Flag',17)+t('Государства','Nations')+'<span id="count"></span><i></i>'+btn('left','PanelLeftClose',t('Свернуть','Collapse'))+'</div>'+
       '<div class="rankFilter"><button class="dropdown" data-act="rank">'+icon(icons[c.metric],16)+label(c.metric)+'<i></i>'+icon('ChevronDown',15)+'</button>'+btn('search','Search',t('Поиск страны','Search nations'),c.filter?'active':'')+'</div>'+
       '<input type="search" id="searchBox" placeholder="'+t('Найти страну','Search nations')+'" value="'+esc(c.filter)+'" '+(c.filter?'':'hidden')+'>'
-    $('leftFoot').innerHTML=action('analytics','analytics','analytics')
+    $('leftFoot').innerHTML=action('analytics','','analytics','ChartSpline',t('Аналитика','Analytics'))+action('markets','','analytics','ChartNoAxesCombined',t('Рынки','Markets'))
     countries()
   }
   function countries(){
@@ -52,24 +52,78 @@
     '<small>'+(2000+Math.floor((history[0]?.month??c.s.month)/12))+'<i></i>'+date(c.s.month)+'</small></button>'
   }
   function cityList(n){
-    return head(label('cities'), 'Building2',String(n.territory))+c.s.regions.filter(r=>r.owner===n.id).sort((a,b)=>b.capital-a.capital||b.pop-a.pop).map(r=>
-      '<button class="city row" data-act="city:'+r.id+'">'+icon(r.capital?'Star':'MapPin',14)+name(r.name)+'<i></i><b>'+pop(r.pop)+'</b>'+icon('ChevronRight',13)+'</button>').join('')
+    const regions=c.s.regions.filter(r=>r.owner===n.id).sort((a,b)=>b.capital-a.capital||b.pop-a.pop)
+    return head(t('Города и регионы','Cities & regions'),'Building2',String(n.territory))+regions.map(r=>
+      '<button class="city row" data-act="city:'+r.id+'">'+icon(r.capital?'Star':'MapPin',14)+name(r.name)+
+      (r.towns.length?'<span class="townCount"'+tip(t('Дополнительные города','Satellite towns'))+'>+'+r.towns.length+'</span>':'')+
+      '<i></i><b>'+pop(r.pop)+'</b>'+icon('ChevronRight',13)+'</button>').join('')
   }
   function cityInfo(r){
-    return '<button data-act="tab:overview" class="back">'+icon('ChevronLeft',15)+label('cities')+'</button><h2>'+name(r.name)+'</h2>'+
-      row(r.capital?t('Столица','Capital'):t('Регион','Region'),label(r.biome),'MapPin')+
-      row(label('pop'),pop(r.pop),'Users')+row(t('Культура','Culture'),name(r.culture),'Landmark')+
+    const town=r.towns[c.town],center=r.pop-r.towns.reduce((a,t)=>a+t.pop,0)
+    const place=town||r
+    const limit=Engine.townLimit(r),n=c.s.nations[r.owner]
+    return '<button data-act="'+(town?'city:'+r.id:'tab:overview')+'" class="back">'+icon('ChevronLeft',15)+(town?name(r.name):label('cities'))+'</button><h2>'+name(place.name)+'</h2>'+
+      (town?row(t('Основание','Founded'),date(town.founded),'CalendarDays')+row(label('pop'),pop(town.pop),'Users')+
+      row(t('Доля в регионе','Regional share'),pct(100*town.pop/r.pop))+head(t('Регион','Region')+' · '+name(r.name),'Map'):'')+
+      row(r.capital?t('Столичный регион','Capital region'):t('Регион','Region'),label(r.biome),'MapPin')+
+      row(t('Всего жителей','All residents'),pop(r.pop),'Users')+row(t('Культура','Culture'),name(r.culture),'Landmark')+
       row(label('climate'),fmt(r.climate,0)+' °C','Thermometer')+
+      bar(label('roads')+(n.priority===r.id?' ★':''),r.roads)+
+      (r.towns.length<limit?'<div'+tip(t('Строительство зависит от плотности, дорог, ресурсов, стабильности и занятости','Construction depends on density, roads, resources, stability and jobs'))+'>'+bar(t('Новый город','New town'),r.expansion,'var(--gold)')+'</div>':'')+
+      head(label('cities'),'Building2')+
+      '<button class="city row '+(!town?'active':'')+'" data-act="city:'+r.id+'">'+icon(r.capital?'Star':'Building2',14)+name(r.name)+'<i></i><b>'+pop(center)+'</b>'+icon('ChevronRight',13)+'</button>'+
+      r.towns.map((v,k)=>'<button class="city row '+(town===v?'active':'')+'" data-act="town:'+r.id+':'+k+'">'+icon('MapPin',14)+name(v.name)+'<i></i><b>'+pop(v.pop)+'</b>'+icon('ChevronRight',13)+'</button>').join('')+
       head(label('resources'),'Pickaxe')+['food','ore','energy'].map(k=>row(label(k),fmt(r[k],2)+'×')).join('')+
-      row(t('Ущерб','Damage'),pct(r.damage*100),'TriangleAlert')+cityList(c.s.nations[r.owner])
+      row(t('Ущерб','Damage'),pct(r.damage*100),'TriangleAlert')+action('tab:transport','transport','action branch')
+  }
+  function transport(n){
+    const routes=c.s.links.filter(l=>l.a===n.id||l.b===n.id).sort((a,b)=>b.freight-a.freight)
+    const other=l=>c.s.nations[l.a===n.id?l.b:l.a]
+    const total=routes.reduce((a,l)=>a+l.freight,0)
+    const cap=routes.reduce((a,l)=>a+l.capacity,0)
+    const pctLoad=l=>100*l.freight/l.capacity
+    const status=v=>v<50?'var(--accent)':v<85?'#ffcf70':'#f77967'
+    const pair=routes.find(l=>other(l).id===c.partner)
+    if(pair){
+      const m=other(pair)
+      const route=pair.a===n.id?1:-1
+      return '<button class="back" data-act="tab:transport">'+icon('ChevronLeft',14)+label('transport')+'</button>'+
+        '<h2>'+flag(m)+name(m.name)+'</h2>'+
+        row(label('diplomacy'),label(pair.status),'Handshake')+
+        row(label('trade'),cash(pair.trade),'Coins')+
+        bar(label('freight')+' %',pctLoad(pair),status(pctLoad(pair)))+
+        row(t('Грузы','Freight'),fmt(pair.freight,2)+' / '+fmt(pair.capacity,2))+
+        head(t('Грузопоток','Commodity flows'),'Ship')+
+        ['food','energy','ore'].map((k,i)=>{
+          const v=pair.cargo[k]*route
+          return row(label(k),(v>0?'↗ ':v<0?'↙ ':'')+fmt(Math.abs(v),3),['Wheat','Zap','Pickaxe'][i],v>0?'outbound':v<0?'inbound':'')
+        }).join('')+
+        '<p class="footnote">'+t('↗ Экспорт · ↙ Импорт. Грузы указаны в млн условных единиц в год. В торговый оборот также входят услуги.','↗ Exports · ↙ Imports. Freight in millions of model units per year. Trade also includes services.')+'</p>'+
+        head(label('roads'),'Route')+
+        bar(name(n.name),n.roads)+bar(name(m.name),m.roads,'var(--gold)')+
+        action('nation:'+m.id,'','action branch','ArrowUpRight',t('Открыть страну','Open nation'))
+    }
+    return row(t('Расходы на дороги','Road spending'),cash(n.gdp*n.transport/100),'Coins')+
+      row(t('Доля ВВП','GDP share'),pct(n.transport))+
+      row(t('Приоритет','Priority'),n.priority==null?t('Все регионы','All regions'):name(c.s.regions[n.priority].name))+
+      bar(label('roads'),n.roads)+
+      (cap?bar(label('freight')+' %',100*total/cap,status(100*total/cap)):'')+
+      action('transportMap','','action branch','Route',t('Показать сеть','Show network'))+
+      head(t('Грузовые маршруты','Trade routes'),'Ship')+
+      (routes.length?'<small>'+t('Партнёр · объём · загрузка','Partner · freight · load')+'</small>':t('Нет партнёров','No partners'))+
+      routes.map(l=>'<button class="row city corridor" data-act="corridor:'+other(l).id+'">'+flag(other(l))+name(other(l).name)+'<i></i><b>'+fmt(l.freight)+'</b><b style="color:'+status(pctLoad(l))+'">'+fmt(pctLoad(l),0)+'%</b>'+icon('ChevronRight',13)+'</button>').join('')+
+      head(t('Дороги в регионах','Regional roads'),'Route')+c.s.regions.filter(r=>r.owner===n.id).sort((a,b)=>a.roads-b.roads).map(r=>
+        '<button class="row city" data-act="city:'+r.id+'">'+icon(r.id===n.priority?'Star':'MapPin',14)+name(r.name)+'<i></i><b>'+fmt(r.roads,0)+'/100</b>'+icon('ChevronRight',13)+'</button>').join('')
   }
   function detail(n){
     const s=c.s
     if(c.region!=null)return cityInfo(s.regions[c.region])
     switch(c.tab){
+      case 'transport':return transport(n)
       case 'economy':return trend(n,'gdp')+row(t('Бюджет','Budget'),cash(n.budget),'Wallet',n.budget<0?'down':'up')+
         row(t('Госдолг','Debt'),cash(n.debt))+row(t('Налоги','Taxes'),pct(n.taxes))+row(t('Инфляция','Inflation'),pct(n.inflation))+
         row(t('Экспорт','Exports'),cash(n.exports))+row(t('Импорт','Imports'),cash(n.imports))+
+        action('markets','markets','action branch')+
         head(t('Отрасли','Sectors'),'Factory')+row(label('industry'),cash(n.industry))+row(t('Сельское хозяйство','Agriculture'),cash(n.agriculture))+row(label('energy'),cash(n.energy))+
         head(t('Ресурсы и цены','Resources & prices'),'Pickaxe')+
         '<small>'+t('Запасы ×  ·  Мировая цена (база 100)','Endowment ×  ·  Global price (base 100)')+'</small>'+
@@ -116,7 +170,7 @@
     const command=c.role==='god'?'edit':c.s.player===n.id?'policy':''
     $('right').innerHTML='<div class="profile">'+flag(n)+'<div><h2>'+name(n.name)+'</h2><small>'+label(n.gov)+' · '+name(n.culture)+'</small></div><i></i>'+
       btn('focus','LocateFixed',t('Показать на карте','Locate on map'))+btn('right','PanelRightClose',t('Свернуть','Collapse'))+'</div>'+
-      '<nav class="tabs">'+['overview','economy','society','tech','diplomacy'].map(k=>btn('tab:'+k,icons[k],label(k),c.tab===k&&c.region==null?'active':'')).join('')+'</nav>'+
+      '<nav class="tabs">'+['overview','economy','society','tech','transport','diplomacy'].map(k=>btn('tab:'+k,icons[k],label(k),c.tab===k&&c.region==null?'active':'')).join('')+'</nav>'+
       '<div id="detail">'+detail(n)+action('nationalHistory','','action countryNews','History',t('Хроника страны','National history'))+'</div>'+
       (command?'<div class="command">'+action(command,command,'action primary')+'</div>':'')
     if(!reset)$('detail').scrollTop=prev
@@ -128,7 +182,7 @@
   function feed(){
     const events=c.s.events.filter(e=>c.type==='all'||e.type===c.type)
     $('feed').innerHTML='<div class="feedHead">'+icon('Radio',18)+label('history')+
-      '<button data-act="type">'+label(c.type)+icon('ChevronDown',14)+'</button><i></i><button data-act="replay">'+icon('Map',15)+label('replay')+'</button><button data-act="worldHistory">'+t('Вся история','Full history')+icon('ArrowUpRight',15)+'</button>'+
+      '<button data-act="type">'+label(c.type)+icon('ChevronDown',14)+'</button><i></i><button data-act="replay"'+tip(label('replay'))+'>'+icon('Map',15)+label('replay')+'</button><button data-act="worldHistory"'+tip(label('history'))+'>'+t('Вся история','Full history')+icon('ArrowUpRight',15)+'</button>'+
       btn('bottom','PanelBottomClose',t('Свернуть','Collapse'))+'</div><div id="latest">'+(events.slice(-4).reverse().map(eventRow).join('')||'<p>'+t('Нет событий в этой категории','No matching events')+'</p>')+'</div>'
   }
   function legend(){
@@ -138,15 +192,17 @@
       case 'climate':colors=['#9bc0de','#5d945f','#db8d51'];tags=['−12 °C','','+30 °C'];break
       case 'resources':colors=['#94b854','#db9962','#76bce5'];tags=['food','ore','energy'].map(label);break
       case 'diplomacy':colors=['#d45e58','#64788c','#35cbb2'];tags=['−100','0','+100']
+        break
+      case 'transport':colors=['#45dfc5','#ffcf70','#f77967'];tags=['<50%','50–85%','≥85%']
     }
-    const key={economy:'gdp',population:'pop'}[c.mode]||c.mode
+    const key={economy:'gdp',population:'pop',transport:'freight'}[c.mode]||c.mode
     return '<div class="legend">'+(c.mode==='population'?t('Плотность · миграция','Density · migration'):label(key))+'<div>'+tags.map((tag,i)=>'<span style="--ink:'+colors[i]+'">'+tag+'</span>').join('')+'</div></div>'
   }
   function mapUI(){
     const side=(key,ico,txt)=>!c[key]?btn(key,ico,txt,'glass'):''
     $('mapUI').innerHTML='<div class="mapTop">'+side('left','PanelLeft',t('Государства','Nations'))+
-      '<button class="glass" data-act="layers">'+icon('Layers',17)+label(c.mode)+icon('ChevronDown',14)+'</button><i></i>'+
-      '<button class="glass role" data-act="mode">'+icon(icons[c.role],17)+(c.role==='ruler'?name(c.s.nations[c.s.player].name):label(c.role))+icon('ChevronDown',14)+'</button>'+side('right','PanelRight',label('overview'))+'</div>'+
+      '<button class="glass" data-act="layers"'+tip(t('Слои карты','Map layers')+' · M')+'>'+icon('Layers',17)+label(c.mode)+icon('ChevronDown',14)+'</button><i></i>'+
+      '<button class="glass role" data-act="mode"'+tip(label('mode'))+'>'+icon(icons[c.role],17)+(c.role==='ruler'?name(c.s.nations[c.s.player].name):label(c.role))+icon('ChevronDown',14)+'</button>'+side('right','PanelRight',label('overview'))+'</div>'+
       '<div class="mapFoot">'+side('bottom','PanelBottom',label('history'))+legend()+'<i></i><div class="zoom glass">'+btn('in','Plus',t('Приблизить','Zoom in')+' · +')+btn('home','Crosshair',t('Весь мир','Fit world')+' · 0')+btn('out','Minus',t('Отдалить','Zoom out')+' · −')+'</div>'+
       btn('hide',c.left||c.right||c.bottom?'Expand':'Shrink',t('Скрыть или вернуть панели','Toggle panels')+' · Tab','glass')+'</div>'
     for(const k of ['left','right','bottom'])$(k==='bottom'?'feed':k).hidden=!c[k]
@@ -157,7 +213,7 @@
     if(c.right) right(reset)
     if(c.bottom) feed()
     const {lang,labels,routes,motion,quality}=c.prefs
-    c.map?.update({mode:c.mode,selected:c.selected,region:c.region,lang,labels,routes,motion,quality})
+    c.map?.update({mode:c.mode,selected:c.selected,region:c.region,town:c.town,lang,labels,routes,motion,quality})
   }
   function layout(){
     ranking()

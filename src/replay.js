@@ -42,7 +42,7 @@
       $('summary').textContent=t('Стран','Nations')+' '+view.nations.filter(n=>n.alive).length+'   ·   '+pop(frame.world.pop)+'   ·   '+cash(frame.world.gdp)
       const changes=[]
       if(prev)for(const r of view.regions){
-        const old=(prev.borders.charCodeAt(r.id)-48)&31
+        const old=(prev.borders.charCodeAt(r.id)-256)>>1
         if(old!==r.owner)changes.push(name(r.name)+' &nbsp; '+flag(view.nations[old])+' '+name(view.nations[old].name)+' → '+flag(view.nations[r.owner])+' '+name(view.nations[r.owner].name))
       }
       $('pastChanges').innerHTML=changes.join(' &nbsp; · &nbsp; ')||(i?t('С прошлого среза границы не изменились','No border changes since the last snapshot'):t('Первый год симуляции','First year of simulation'))

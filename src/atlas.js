@@ -169,6 +169,177 @@
   }
 
 
+  const indexAt = site => Math.floor(site.x * W) + Math.floor(site.y * H) * W;
+
+  // The sites are derived only from geography. Reserving them up front keeps
+  // existing settlements fixed as their population, ownership or roads change.
+  function settlementSites({cells,regions,climate,ridges}) {
+    const pools = regions.map(() => []);
+    const interior = new Uint16Array(SIZE);
+    const gap = new Uint8Array(SIZE).fill(25);
+    function reserveSite(i) {
+      for (let dy=-4;dy<=4;dy++) for(let dx=-4;dx<=4;dx++) {
+        const k=i+dx+W*dy;
+        if (k>=0 && k<SIZE) gap[k]=Math.min(gap[k],dx*dx+dy*dy);
+      }
+    }
+    for (const r of regions) reserveSite(indexAt(r));
+    for (let i=0; i<SIZE; i++) {
+      const id=cells[i];
+      if (id<0) continue;
+      pools[id].push(i);
+      interior[i]=1+Math.min(cells[i-1]===id?interior[i-1]:0,cells[i-W]===id?interior[i-W]:0);
+    }
+    for (let i=SIZE-1; i>=0; i--) {
+      const id=cells[i];
+      if (id<0) continue;
+      interior[i]=Math.min(interior[i],1+(cells[i+1]===id?interior[i+1]:0),1+(cells[i+W]===id?interior[i+W]:0));
+    }
+    return pools.map((pool,id)=>{
+      const chosen=[indexAt(regions[id])], reach=clamp(Math.sqrt(pool.length)*.62,5,21);
+      for (let j=0; j<3; j++) {
+        let best=-1, next;
+        for (const i of pool) {
+          let distance=Infinity;
+          const x=i%W, y=(i/W)|0;
+          for (const k of chosen) distance=Math.min(distance,(x-k%W)**2+(y-((k/W)|0))**2);
+          if (!distance) continue;
+          const quality=1-.27*ridges[i]-.006*Math.abs(17-climate[i]);
+          const margin=.35+.65*clamp(interior[i]/4);
+          const score=quality*margin*Math.min(distance,reach*reach)*gap[i];
+          if (score>best) { best=score; next=i; }
+        }
+        chosen.push(next ?? chosen[0]);
+        if (next!=null) reserveSite(next);
+      }
+      return chosen.slice(1).map((i,j)=>{
+        // Offsets keep all sites distinct even on an isolated one-cell island.
+        const a=j*2*Math.PI/3, radius=i===chosen[0] ? .36 : 0;
+        return {x:(i%W+.5+radius*Math.cos(a))/W,y:(((i/W)|0)+.5+radius*Math.sin(a))/H};
+      });
+    });
+  }
+
+  // A* finds a cartographic route between two sites, avoiding steep slopes
+  // and preferring land over ferry crossings. Costs never change the economy.
+  function roadPlanner({cells,height,ridges}) {
+    const seen=new Int32Array(SIZE), parent=new Int32Array(SIZE), cost=new Float64Array(SIZE);
+    const dirs=[1,-1,W,-W,W-1,W+1,1-W,-1-W];
+    let run=0;
+    return function find(a,b){
+      const from=indexAt(a), to=indexAt(b), tx=to%W, ty=(to/W)|0;
+      const heap=[];
+      function push(id,d,prev) {
+        const dx=Math.abs(tx-id%W), dy=Math.abs(ty-((id/W)|0));
+        const score=d+Math.max(dx,dy)+.4142*Math.min(dx,dy);
+        seen[id]=run; cost[id]=d; parent[id]=prev;
+        let pos=heap.length;
+        while(pos && heap[(pos-1)>>1].score>score){
+          heap[pos]=heap[(pos-1)>>1]; pos=(pos-1)>>1;
+        }
+        heap[pos]={id,score};
+      }
+      run++; push(from,0,-1);
+      while(heap.length){
+        const {id}=heap[0], end=heap.pop();
+        if(heap.length){
+          let pos=0;
+          while(2*pos+1<heap.length){
+            let child=2*pos+1;
+            if(child+1<heap.length && heap[child+1].score<heap[child].score)child++;
+            if(heap[child].score>=end.score)break;
+            heap[pos]=heap[child];pos=child;
+          }
+          heap[pos]=end;
+        }
+        if(seen[id]===-run) continue;
+        if(id===to){
+          const path=[];
+          for(let k=to;k!==-1;k=parent[k])path.push(k);
+          return path.reverse();
+        }
+        seen[id]=-run;
+        for(let i=0;i<dirs.length;i++){
+          const k=id+dirs[i];
+          if(k<0||k>=SIZE||seen[k]===-run||Math.abs(k%W-id%W)>1) continue;
+          const sea=cells[k]<0, ferry=sea!==(cells[id]<0);
+          const foreign=cells[k]!==cells[from]&&cells[k]!==cells[to];
+          const terrain=sea?2.25:1+Math.abs(height[k]-height[id])*2+ridges[k]*.56+(foreign?3.5:0);
+          const d=cost[id]+terrain*(i<4?1:Math.SQRT2)+(ferry?4:0);
+          if(seen[k]!==run||d<cost[k])push(k,d,id);
+        }
+      }
+      return [];
+    };
+  }
+
+  // Roads wind across land; a break in the solid stroke marks a water leg.
+  // The graph is fixed. Resolve routes lazily and retain the compact paths.
+  function roadPaths(geo) {
+    const find=roadPlanner(geo), paths=new Map();
+    return (a,b)=>{
+      const key=indexAt(a)*SIZE+indexAt(b);
+      if(paths.has(key)) return paths.get(key);
+      const points=find(a,b);
+      const land=new Path2D(), sea=new Path2D();
+      const X=i=>i%W+.5, Y=i=>((i/W)|0)+.5;
+      function smoothPoint(j,coord){
+        const i=points[j];
+        if(j<2||j+2>=points.length)return coord(i);
+        const avg=fn=>(fn(points[j-2])+2*fn(points[j-1])+3*fn(i)+2*fn(points[j+1])+fn(points[j+2]))/9;
+        const sample=Math.floor(avg(X))+W*Math.floor(avg(Y));
+        return geo.cells[sample]===geo.cells[i]?avg(coord):coord(i);
+      }
+      let prev, x=a.x*W, y=a.y*H;
+      for(let j=1;j<points.length;j++){
+        const i=points[j], end=points[j+1];
+        const path=geo.cells[i]<0||geo.cells[points[j-1]]<0?sea:land;
+        if(prev!==path) path.moveTo(x,y);
+        const mx=smoothPoint(j,X),my=smoothPoint(j,Y);
+        x=end==null?b.x*W:(mx+smoothPoint(j+1,X))*.5;
+        y=end==null?b.y*H:(my+smoothPoint(j+1,Y))*.5;
+        path.quadraticCurveTo(mx,my,x,y);
+        prev=path;
+      }
+      const entry={land,sea};
+      paths.set(key,entry);
+      return entry;
+    };
+  }
+
+  // Individual neighbourhood blocks occupy a rotated street grid. Its origin
+  // and orientation are fixed; growth adds outskirts instead of moving a city.
+  function district(geo,site,rad) {
+    const rand=stream(geo.seed+'/city/'+indexAt(site));
+    const axis=rand()*Math.PI, ux=Math.cos(axis), uy=Math.sin(axis);
+    const roofs=[new Path2D(),new Path2D(),new Path2D()];
+    const streets=new Path2D(), lights=new Path2D();
+    const px=site.x*W, py=site.y*H, step=.42;
+    const X=(x,y)=>px+ux*x-uy*y, Y=(x,y)=>py+uy*x+ux*y;
+    for(let i=-9;i<=9;i++)for(let j=-9;j<=9;j++){
+      const x=i*step,y=j*step;
+      const d=Math.hypot(x,y);
+      const full=rand(), density=rand(), tone=rand(), lamp=rand();
+      if(d>rad*(.74+.44*full)||geo.cells[Math.floor(Y(x,y))*W+Math.floor(X(x,y))]!==site.r.id)continue;
+      const fill=roofs[tone<.42?0:tone<.8?1:2],size=.10+.072*density;
+      fill.moveTo(X(x-size,y-size),Y(x-size,y-size));
+      fill.lineTo(X(x+size,y-size),Y(x+size,y-size));
+      fill.lineTo(X(x+size,y+size),Y(x+size,y+size));
+      fill.lineTo(X(x-size,y+size),Y(x-size,y+size));
+      fill.closePath();
+      if(i%4===0){
+        streets.moveTo(X(x+step/2,y-step/2),Y(x+step/2,y-step/2));
+        streets.lineTo(X(x+step/2,y+step/2),Y(x+step/2,y+step/2));
+      }
+      if(j%4===0){
+        streets.moveTo(X(x-step/2,y+step/2),Y(x-step/2,y+step/2));
+        streets.lineTo(X(x+step/2,y+step/2),Y(x+step/2,y+step/2));
+      }
+      if(lamp<.26)lights.rect(X(x,y)-.05,Y(x,y)-.05,.10,.10);
+    }
+    return {rad,roofs,streets,lights};
+  }
+
   // Distance transform approximates the continental shelf. Used for sea
   // shading, bathymetric contours and finding open water for labels.
   function depthField(cells) {
@@ -360,6 +531,7 @@
       const n = s.nations[r.owner];
       let color;
       if (mode === 'political') color = rgb(n.color);
+      else if (mode === 'transport') color = spectrum(Math.round((r.roads ?? 0)/5)/20, rgb('#34445b'),rgb('#346170'),rgb('#38897b'));
       else if (mode === 'climate') color = spectrum(clamp((r.climate + 12) / 42), rgb('#9bc0de'), rgb('#5d945f'), rgb('#db8d51'));
       else if (mode === 'resources') color = rgb(r.food >= Math.max(r.ore, r.energy) ? '#94b854' : r.ore >= r.energy ? '#db9962' : '#76bce5');
       else if (mode === 'diplomacy') {
@@ -429,10 +601,13 @@
     const terrain = document.createElement('canvas'), screen = document.createElement('canvas');
     const g = terrain.getContext('2d', { alpha: false }), c = screen.getContext('2d', { alpha: false });
     const { cells } = geo, depth = depthField(cells), seas = oceanNames(depth);
+    const sites = settlementSites(geo), districts = new Map();
+    let paths;
     const edges = boundaries(cells), rivers = waterways(geo);
-    const opts = { lang: 0, selected: 0, mode: 'political', labels: true, routes: true, motion: true, quality: 2 };
-    let w, h, dpr, q, base, raster, colorKey, stateKey, spots, lastDraw = 0;
-    let sx, sy, tx, ty, x = W / 2, y = H / 2, scale = 1, tween, grab;
+    const opts = { lang: 0, selected: 0, region: null, town: null, mode: 'political', labels: true, routes: true, motion: true, quality: 2 };
+    let w, h, dpr, q, base, raster, colorKey, stateKey, spots, ink, detailed, lastDraw = 0;
+    let sx, sy, tx, ty, x = W / 2, y = H / 2, scale = 1, tween, grab, pinch;
+    const touches = new Map();
     let routeDots = [], cityHits = [], nameHits = [], pending = 0, destroyed = false, dirty = true, over = -1;
     const X = gx => tx + gx * sx, Y = gy => ty + gy * sy;
     const eachNation = () => s.nations.filter(n => n.alive);
@@ -469,12 +644,6 @@
           out[p + 2] = rgb[2] * k + raw[p + 2] * .105 + 5;
         }
       }
-      g.putImageData(base, 0, 0);
-      g.setTransform(q, 0, 0, q, 0, 0);
-      g.lineJoin = g.lineCap = 'round';
-      const stroke = (path, width, color) => {
-        g.lineWidth = width; g.strokeStyle = color; g.stroke(path);
-      };
       const coast = new Path2D(), borders = new Path2D(), selection = new Path2D(), fine = new Path2D();
       for (const { a, b, path } of edges) {
         const u = s.regions[a]?.owner, v = s.regions[b].owner;
@@ -484,6 +653,16 @@
           if (u === opts.selected || v === opts.selected) selection.addPath(path);
         }
       }
+      ink = {coast,borders,selection,fine};
+      detailed = null;
+    }
+
+    function drawInk(target, widthFactor) {
+      const {coast,borders,selection,fine}=ink;
+      target.lineJoin = target.lineCap = 'round';
+      const stroke = (path, width, color) => {
+        target.lineWidth = width * widthFactor; target.strokeStyle = color; target.stroke(path);
+      };
       rivers.forEach((river, k) => {
         stroke(river, .55 + k * .16, '#102f4c60');
         stroke(river, .25 + k * .14, opts.mode === 'geographic' ? '#458db4dc' : '#81c5da99');
@@ -513,12 +692,94 @@
       line(field, '#b4d7ec19', .65);
     }
 
+    function settlements() {
+      const out=[];
+      function add(r, point, pop, town=null) {
+        const cx=X(point.x*W),cy=Y(point.y*H);
+        if(cx < -100 || cy < -100 || cx > w+100 || cy > h+100) return;
+        const selected=r.id===opts.region && town===opts.town;
+        if(town!==null&&!selected&&scale<(opts.mode==='transport'?1.32:2.1))return;
+        const capital=r.capital&&town===null;
+        const name=town===null?r.name:r.towns[town].name;
+        out.push({r,town,name,capital,selected,pop,cx,cy,x:point.x,y:point.y});
+      }
+      for(const r of s.regions) {
+        let residents=r.pop;
+        for(const [j,t] of (r.towns||[]).entries()){
+          if(!sites[r.id][j])continue;
+          residents-=t.pop;
+          add(r,sites[r.id][j],t.pop,j);
+        }
+        add(r,r,Math.max(0,residents));
+      }
+      return out.sort((a,b)=>b.selected-a.selected||b.capital-a.capital||(a.town!==null)-(b.town!==null)||b.pop-a.pop);
+    }
+
+    function drawDistricts(cities) {
+      const opacity=clamp((scale-2)/1.7);
+      if(!opacity)return;
+      c.save(); c.globalAlpha=opacity;
+      c.translate(tx,ty);c.scale(sx,sy);
+      for(const city of cities) {
+        const key=city.r.id*4+(city.town==null?0:city.town+1);
+        const rad=Math.round(4*clamp(.65+.57*Math.log1p(city.pop),.65,3.8))/4;
+        let stamp=districts.get(key);
+        if(stamp?.rad!==rad){
+          stamp=district(geo,city,rad);
+          districts.set(key,stamp);
+        }
+        const {roofs,lights,streets}=stamp;
+        roofs.forEach((path,k)=>{
+          line(path,'#1626388c',.09);
+          c.fillStyle=['#5f6266','#a59684','#d2baa0'][k]; c.fill(path);
+        });
+        line(streets,'#ffe7aebd',.062);
+        c.fillStyle='#ffedb9'; c.fill(lights);
+      }
+      c.restore();
+    }
+
+    function drawRoads(transport) {
+      paths ||= roadPaths(geo);
+      // Batch similar road widths. Map size has no influence on the route.
+      const classes=Array.from({length:6},()=>new Path2D());
+      const water=new Path2D();
+      function add(a,b,grade) {
+        const {land,sea}=paths(a,b);
+        classes[clamp(grade,0,5)].addPath(land);
+        water.addPath(sea);
+      }
+      for(const r of s.regions){
+        for(const id of r.neighbors){
+          const b=s.regions[id];
+          if(id<r.id||b.owner!==r.owner)continue;
+          add(r,b,Math.round(((r.roads??40)+(b.roads??40))/40));
+        }
+        if(scale>1.3||transport||opts.region===r.id){
+          for(let j=0;j<(r.towns?.length||0);j++){
+            if(sites[r.id][j])add(r,sites[r.id][j],Math.round((r.roads??40)/30)-1);
+          }
+        }
+      }
+      c.save();c.translate(tx,ty);c.scale(sx,sy);
+      c.lineCap=c.lineJoin='round';
+      const unit=1/Math.sqrt(sx*sy),zoom=Math.sqrt(scale);
+      const widths=classes.map((_,k)=>unit*zoom*(.39+k*.21));
+      classes.forEach((p,k)=>line(p,'#111f31b3',widths[k]+.85*unit*zoom));
+      classes.forEach((p,k)=>line(p,transport?'#fae2adcb':'#edd4a697',widths[k]));
+      c.setLineDash([2.5*unit,4*unit]);
+      line(water,transport?'#bcdfef9c':'#bcdfef82',unit*1.1);
+      c.restore();
+    }
+
     function drawRoutes() {
       routeDots = [];
       const mode = opts.mode, trade = mode === 'trade', migration = mode === 'population';
-      if (!opts.routes && !trade && !migration) return;
+      const transport=mode==='transport';
+      if (!opts.routes && !trade && !migration && !transport) return;
       const all = new Path2D();
-      if (opts.routes && !trade && !migration) {
+      if(transport || (opts.routes && !trade && !migration && scale>1.65))drawRoads(transport);
+      else if (opts.routes && !trade && !migration) {
         for (const r of s.regions) {
           for (const id of r.neighbors) {
             if (id < r.id) continue;
@@ -534,12 +795,18 @@
         line(all, '#21344592', scale > 1.4 ? 1.1 : .85);
         c.setLineDash([]);
       }
-      if (!trade && !migration && mode !== 'political' && mode !== 'diplomacy') return;
-      const key = e => migration ? Math.abs(e.migration) : e.trade;
+      if (!trade && !migration && !transport && mode !== 'political' && mode !== 'diplomacy') return;
+      const key = e => transport ? e.freight : migration ? Math.abs(e.migration) : e.trade;
       const touching = e => e.a === opts.selected || e.b === opts.selected;
       const active = s.links.filter(e => key(e) > 0 && s.nations[e.a].alive && s.nations[e.b].alive);
       active.sort((a, b) => key(b) - key(a));
-      const list = trade || migration ? active : active.filter(touching).slice(0, 4);
+      let list = trade || migration ? active : active.filter(touching).slice(0, 4);
+      if(transport){
+        // Include busy bottlenecks and outgoing corridors of the selected nation.
+        const congested=active.filter(e=>e.freight>=e.capacity*.85);
+        list=[...new Set([...congested.slice(0,4),...active.filter(touching).slice(0,5),...active])].slice(0,14);
+        list.reverse();
+      }
       if (mode === 'political') {
         // Highlight additional seaborne trade, preferring important crossings.
         const maritime = active.filter(e => {
@@ -554,16 +821,26 @@
         });
         list.push(...maritime.slice(0, 4));
       }
-      const max = key(list[0] || {}) || 1;
-      for (const e of list.slice(0, trade || migration ? 23 : 8)) {
+      const max = transport?Math.max(.0001,...list.map(e=>e.capacity)):key(list[0] || {}) || 1;
+      for (const e of list.slice(0, trade || migration || transport ? 23 : 8)) {
         const flip = migration && e.migration < 0;
         const a = s.regions[s.nations[flip ? e.b : e.a].capital], b = s.regions[s.nations[flip ? e.a : e.b].capital];
         const from = X(W * a.x), to = X(W * b.x), start = Y(H * a.y), end = Y(H * b.y);
         const midX = (from + to) / 2 + (end - start) * .10;
         const midY = (start + end) / 2 - Math.hypot(to - from, end - start) * .18;
-        const t = clamp(key(e) / max);
+        const t = clamp(transport?e.capacity/max:key(e)/max);
         const path = new Path2D();
         path.moveTo(from, start); path.quadraticCurveTo(midX, midY, to, end);
+        if(transport){
+          const ratio=e.freight/e.capacity;
+          const color=ratio>=.85?'#f77967':ratio>=.5?'#ffcf70':'#45dfc5';
+          const width=1+Math.sqrt(t)*2;
+          line(path,'#051426b8',width+2.3);
+          line(path,color+(touching(e)?'fc':'cd'),width);
+          routeDots.push({from,start,midX,midY,to,end,color:'#fff5cc',t:ratio});
+          routeDots.push({from:to,start:end,midX,midY,to:from,end:start,color:'#fff5cc',t:ratio});
+          continue;
+        }
         if (!trade && !migration) {
           c.setLineDash([3.5, 4.5]);
           line(path, '#1424385c', 1.9);
@@ -583,8 +860,8 @@
       }
     }
 
-    function drawLabels() {
-      const boxes = [], lang = opts.lang;
+    function drawLabels(cities) {
+      const boxes = [], lang = opts.lang, compact = w < 540 && scale < 1.65;
       cityHits = []; nameHits = [];
       function reserve(x, y, width, height) {
         if (x + width < 0 || y + height < 0 || x > w || y > h ||
@@ -598,27 +875,19 @@
       }
       c.save();
       c.textBaseline = 'middle'; c.textAlign = 'center'; c.lineJoin = 'round';
-      if (opts.labels && scale < 3) for (const p of seas) {
-        const size = clamp(p.size * sx * 6.7, 11, 21);
-        c.save(); c.translate(X(p.x), Y(p.y)); c.rotate(-.11);
-        c.font = 'italic ' + size + 'px Georgia, serif';
-        c.letterSpacing = (size * .14) + 'px';
-        c.fillStyle = '#abc6d7b6';
-        c.fillText(p.label[lang], 0, 0);
-        c.restore();
-      }
       const nations = eachNation().sort((a, b) => (b.id === opts.selected) - (a.id === opts.selected) || spots[b.id].area - spots[a.id].area);
-      const cities = s.regions.slice().sort((a, b) => b.capital - a.capital || b.pop - a.pop);
-      for (const r of cities) if (r.capital || r.id === opts.region) reserve(X(r.x * W) - 6, Y(r.y * H) - 6, 12, 12);
+      for (const p of cities) if (p.capital || p.selected) reserve(p.cx - 6, p.cy - 6, 12, 12);
       if (opts.labels && scale < 4.7) for (const n of nations) {
         const p = spots[n.id], label = n.name[lang].toUpperCase();
         const cx = X(p.tx), cy = Y(p.ty);
-        const size = clamp((sx * .079 + .078) * Math.sqrt(p.area), 11, 19.5);
+        const size = clamp((sx * .079 + .078) * Math.sqrt(p.area), compact?10:11, 19.5);
         c.font = '500 ' + size + 'px Georgia, "Times New Roman", serif';
         c.letterSpacing = clamp(size * .165, 1.1, 3.2) + 'px';
-        const length = Math.min(c.measureText(label).width, Math.max(62, p.span * sx * 2.9));
+        const length = Math.min(c.measureText(label).width, Math.max(compact?44:62, p.span * sx * 2.9));
+        if(cx-length/2<1||cx+length/2>w-1)continue;
         let dy = 0;
         for (const shift of [0, -size, size, -size * 2, size * 2]) {
+          if(cy+shift<size*.6||cy+shift>h-size*.6){dy=null; continue;}
           dy = shift;
           if (reserve(cx - length / 2 - 4, cy + shift - size * .72, length + 8, size * 1.44)) break;
           dy = null;
@@ -633,22 +902,23 @@
         c.restore();
       }
       c.letterSpacing = '0px';
-      for (const r of cities) {
-        const cx = X(r.x * W), cy = Y(r.y * H);
+      for (const item of cities) {
+        const {r,cx,cy,selected,town,capital,pop}=item;
         if (cx < -50 || cy < -15 || cx > w + 50 || cy > h + 15) continue;
-        const rad = r.capital ? clamp(5 + (scale - 1), 5, 8) :
-          clamp(.8 + Math.log1p(r.pop) * .4 + (scale - 1) * .63, 1.5, 5);
-        if (!r.capital && r.id !== opts.region && !reserve(cx - rad - 1, cy - rad - 1, rad * 2 + 2, rad * 2 + 2)) continue;
-        cityHits.push({ cx, cy, r, rad });
-        if (r.id === opts.region) {
+        const rad = capital ? (compact?4:clamp(5 + (scale - 1), 5, 8)) :
+          town!=null ? clamp(1.1 + Math.log1p(pop)*.45 + scale*.23, 1.5, 3.8):
+          clamp(.8 + Math.log1p(pop) * .4 + (scale - 1) * .63, 1.5, 5);
+        if (!capital && !selected && !reserve(cx - rad - 1, cy - rad - 1, rad * 2 + 2, rad * 2 + 2)) continue;
+        cityHits.push({ cx, cy, r, rad, town });
+        if (selected) {
           c.beginPath(); c.arc(cx, cy, rad + 4, 0, Math.PI * 2);
           c.lineWidth = 3.4; c.strokeStyle = '#0c2033c8'; c.stroke();
           c.lineWidth = 1.8; c.strokeStyle = '#49ffdb'; c.stroke();
         }
         c.beginPath(); c.arc(cx, cy, rad, 0, Math.PI * 2);
-        c.fillStyle = r.capital ? '#192230' : '#e8ede7'; c.fill();
-        c.lineWidth = r.capital ? 1.35 : 1.1; c.strokeStyle = r.capital ? '#ffda82' : '#172536'; c.stroke();
-        if (r.capital) {
+        c.fillStyle = capital ? '#192230' : town!=null ? '#172536' : '#e8ede7'; c.fill();
+        c.lineWidth = capital ? 1.35 : 1.1; c.strokeStyle = capital ? '#ffda82' : town!=null ? '#f0d7a9' : '#172536'; c.stroke();
+        if (capital) {
           c.beginPath();
           for (let i = 0; i < 10; i++) {
             const a = i * Math.PI / 5, d = rad * (i % 2 ? .38 : .79);
@@ -656,17 +926,31 @@
           }
           c.fillStyle = '#ffe19a'; c.fill();
         }
-        if (!opts.labels || (r.id !== opts.region && !r.capital && scale < 1.7)) continue;
-        const label = r.name[lang], size = r.capital ? clamp(10.5 + (scale - 1), 10.5, 14) : clamp(8 + scale, 10.5, 13);
-        c.font = (r.capital ? '600 ' : '500 ') + size + 'px "Segoe UI", Arial, sans-serif';
+        if (!opts.labels || (!selected && (compact || (!capital && scale < (town==null?1.7:2.55))))) continue;
+        const label = item.name[lang], size = capital ? clamp(10.5 + (scale - 1), 10.5, 14) : clamp(8 + scale, 10.5, town==null?13:12);
+        c.font = (capital||selected ? '600 ' : '500 ') + size + 'px "Segoe UI", Arial, sans-serif';
         const len = c.measureText(label).width;
-        const side = len / 2 + rad + 5;
-        for (const [dx, dy] of [[side, 0], [-side, 0], [0, rad + 10], [0, -rad - 10]]) {
+        const offset = selected ? rad + 5 : rad;
+        const side = len / 2 + offset + 5;
+        for (const [dx, dy] of [[side, 0], [-side, 0], [0, offset + 10], [0, -offset - 10]]) {
+          if(cx+dx-len/2<1||cx+dx+len/2>w-1||cy+dy-size/2<1||cy+dy+size/2>h-1)continue;
           if (!reserve(cx + dx - len / 2 - 2, cy + dy - size * .7, len + 4, size * 1.4)) continue;
-          nameHits.push({ ...boxes[boxes.length - 1], owner: r.owner, region: r.id });
-          text(label, cx + dx, cy + dy, r.capital ? '#fff1c8' : '#e8eef5', 2.4);
+          nameHits.push({ ...boxes[boxes.length - 1], owner: r.owner, region: r.id, town });
+          text(label, cx + dx, cy + dy, selected ? '#72ffe3' : capital ? '#fff1c8' : town!=null?'#ffebc9':'#e8eef5', 2.7);
           break;
         }
+      }
+      if (opts.labels && !compact && scale < 3) for (const p of seas) {
+        const size = clamp(p.size * sx * 6.7, 11, 21);
+        c.font = 'italic ' + size + 'px Georgia, serif';
+        c.letterSpacing = (size * .14) + 'px';
+        const width=c.measureText(p.label[lang]).width;
+        if(X(p.x)<width/2||X(p.x)>w-width/2||Y(p.y)<size||Y(p.y)>h-size)continue;
+        if(!reserve(X(p.x)-width/2,Y(p.y)-size,width,2*size))continue;
+        c.save(); c.translate(X(p.x), Y(p.y)); c.rotate(-.11);
+        c.fillStyle = '#abc6d7b6';
+        c.fillText(p.label[lang], 0, 0);
+        c.restore();
       }
       c.restore();
     }
@@ -682,8 +966,24 @@
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       c.fillStyle = '#091829'; c.fillRect(0, 0, w, h);
       c.imageSmoothingEnabled = true;
-      c.imageSmoothingQuality = opts.quality === 2 && !grab && !tween ? 'high' : 'low';
+      c.imageSmoothingQuality = opts.quality === 2 && !grab && !pinch && !tween ? 'high' : 'low';
+      // Bake borders into the overview only. At city scale, stroke original
+      // vector paths at display resolution so coasts and rivers stay sharp.
+      const pixelScale = Math.sqrt(sx*sy), detail = pixelScale > 5.2;
+      if (detail!==detailed) {
+        detailed=detail;
+        g.putImageData(base,0,0);
+        if(!detailed) {
+          g.setTransform(q,0,0,q,0,0);
+          drawInk(g,1);
+        }
+      }
       c.drawImage(terrain, tx, ty, W * sx, H * sy);
+      if(detailed) {
+        c.save(); c.translate(tx,ty); c.scale(sx,sy);
+        drawInk(c,Math.pow(5.2/pixelScale,.9));
+        c.restore();
+      }
       grid();
       if (over >= 0) {
         c.save(); c.translate(tx, ty); c.scale(sx, sy);
@@ -693,7 +993,9 @@
         }
         c.restore();
       }
-      drawRoutes(); drawLabels();
+      const cities=settlements();
+      drawDistricts(cities);
+      drawRoutes(); drawLabels(cities);
     }
 
     function request(redraw = true) {
@@ -766,13 +1068,14 @@
       const label = nameHits.find(b => b.x <= px && b.x2 >= px && b.y <= py && b.y2 >= py);
       const region = city?.r || label || (gx >= 0 && gx < W && gy >= 0 && gy < H && s.regions[cells[gy * W + gx]]);
       const id = region ? region.owner : -1;
-      const local = ['climate','resources','geographic'].includes(opts.mode);
+      const local = ['climate','resources','geographic','transport'].includes(opts.mode);
       const rid = city?.r.id ?? label?.region ?? (local ? region?.id : null) ?? null;
+      const town = city ? city.town : label?.town ?? null;
       if (id !== over) { over = id; request(); }
       canvas.style.cursor = region ? 'pointer' : 'grab';
       if (select) {
-        if (region) callbacks.select?.(region.owner, rid);
-      } else callbacks.hover?.(region ? id : null, rid, e.clientX, e.clientY);
+        if (region) callbacks.select?.(region.owner, rid, town);
+      } else callbacks.hover?.(region ? id : null, rid, e.clientX, e.clientY,town);
     }
     function leave() {
       if (over >= 0) { over = -1; request(); }
@@ -783,13 +1086,42 @@
       const rect = canvas.getBoundingClientRect();
       zoom(Math.exp(-clamp(e.deltaY * (e.deltaMode ? 30 : 1), -160, 160) * .0024), e.clientX - rect.left, e.clientY - rect.top);
     });
+    function fingers() {
+      const [a,b]=touches.values(), box=canvas.getBoundingClientRect();
+      return {
+        x:(a.x+b.x)/2-box.left-w/2,
+        y:(a.y+b.y)/2-box.top-h/2,
+        span:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))
+      };
+    }
     on('pointerdown', e => {
-      if (grab || e.button !== 0) return;
+      if (e.button !== 0 || touches.size >= 2 || (grab && (!touches.size || e.pointerType!=='touch'))) return;
       canvas.setPointerCapture(e.pointerId);
-      grab = { pointer: e.pointerId, px: e.clientX, py: e.clientY, x, y, moved: false };
       if (tween) { tween = null; callbacks.zoom?.(scale); }
+      if (e.pointerType==='touch') {
+        touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+        if (touches.size===2) {
+          leave(); grab=null;
+          const middle=fingers();
+          pinch={span:middle.span,x:x+middle.x/sx,y:y+middle.y/sy,sx:sx/scale,sy:sy/scale,scale};
+          return;
+        }
+      }
+      grab = { pointer: e.pointerId, px: e.clientX, py: e.clientY, x, y, moved: false };
     });
     on('pointermove', e => {
+      if (e.pointerType==='touch') {
+        if(!touches.has(e.pointerId))return;
+        touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      }
+      if (pinch) {
+        const middle=fingers();
+        scale=clamp(pinch.scale*middle.span/pinch.span,1,8);
+        x=pinch.x-middle.x/(pinch.sx*scale);
+        y=pinch.y-middle.y/(pinch.sy*scale);
+        callbacks.zoom?.(scale); request();
+        return;
+      }
       if (!grab) { hit(e, false); return; }
       if (e.pointerId !== grab.pointer) return;
       const dx = e.clientX - grab.px, dy = e.clientY - grab.py;
@@ -799,14 +1131,23 @@
       x = grab.x - dx / sx; y = grab.y - dy / sy;
       canvas.style.cursor = 'grabbing'; request();
     });
-    on('pointerup', e => {
+    function release(e) {
+      if (touches.delete(e.pointerId) && pinch) {
+        pinch=null;
+        // Continue a drag with the remaining finger. Neither finger counts as a tap.
+        const [[pointer,p]]=touches;
+        grab={pointer,px:p.x,py:p.y,x,y,moved:true};
+        return;
+      }
       if (grab?.pointer !== e.pointerId) return;
       const moved = grab.moved;
       grab = null;
-      if (!moved) hit(e, true);
+      if (!moved && e.type==='pointerup') hit(e, true);
       else { canvas.style.cursor = 'grab'; request(); }
-    });
-    on('pointercancel', () => { grab = null; leave(); });
+    }
+    on('pointerup',release);
+    on('pointercancel',release);
+    on('lostpointercapture',release);
     on('pointerleave', leave);
     canvas.style.touchAction = 'none';
     const observer = new ResizeObserver(resize);
@@ -819,8 +1160,21 @@
     return {
       update, zoom,
       home() { animate(1, W / 2, H / 2, 450); },
-      focus(id, region = null) {
+      pan(dx,dy) {
+        if(!sx||!sy)return;
+        leave();
+        const z=tween?.z??scale;
+        const maxX=Math.max(0, W/2-w/(2*sx)*scale/z), maxY=Math.max(0, H/2-h/(2*sy)*scale/z);
+        animate(z,clamp((tween?.gx??x)+dx/sx*scale/z,W/2-maxX,W/2+maxX),
+          clamp((tween?.gy??y)+dy/sy*scale/z,H/2-maxY,H/2+maxY),155);
+      },
+      focus(id, region = null, town = null) {
         const r = s.regions[region], p = spots[id];
+        if (r?.owner===id && town!=null && r.towns?.[town] && sites[region]?.[town]) {
+          const point=sites[region][town];
+          animate(5.75,W*point.x,H*point.y,550);
+          return;
+        }
         if (r?.owner === id) { animate(4.5, W * r.x, H * r.y, 550); return; }
         if (p?.area) animate(clamp(142 / Math.sqrt(p.area), 2.1, 4), p.x, p.y, 550);
       },
@@ -846,5 +1200,6 @@
       ctx.stroke(path);
     }
   }
-  globalThis.Atlas = { generate, create, preview };
+  globalThis.Atlas = { generate, create, preview, settlementSites };
+  if(typeof module!=='undefined')module.exports={roadPlanner};
 })();

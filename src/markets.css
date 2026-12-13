@@ -1,0 +1,175 @@
+dialog.markets {width:min(1100px,96vw)}
+dialog.markets #body {padding:0}
+.mk-root {
+  --mk-muted:#98abc3;
+  --mk-line:#26364b;
+  --mk-aqua:var(--accent,#38d9c5);
+  --mk-num:var(--mono,Consolas,monospace);
+  container-type:inline-size;
+  background:#0d1420;
+  color:#e8eef7;
+  font:13px/1.35 "Segoe UI",sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+.mk-root h4 {display:flex;align-items:center;margin:0;color:#ccdaeb;font-size:11px;font-weight:600;letter-spacing:1.55px}
+.mk-root button,.mk-root select {color:inherit;font:inherit;min-width:0}
+.mk-root button {border-radius:4px;box-shadow:none}
+.mk-root button:focus-visible,.mk-root select:focus-visible,.mk-root .mk-plot:focus-visible {outline:1px solid var(--mk-aqua);outline-offset:-1px}
+.mk-root button:hover {color:#fff;background:#1a293d}
+.mk-root b {font:13px var(--mk-num);letter-spacing:-.3px}
+.mk-root i {display:inline-block;width:7px;height:7px;border-radius:50%;flex:none}
+.mk-root select {
+  color:#d5e0ee;
+  background-color:#101c2c;
+  border:1px solid #32445c;
+  height:29px;
+  max-width:142px;
+  padding:0 6px;
+  border-radius:4px;
+  font-size:12px;
+}
+.mk-root select:hover {border-color:#5e8e9b}
+.mk-bar,.mk-period,.mk-date,.mk-notice,.mk-title,.mk-caption,.mk-legend,.mk-pairbar,.mk-select,.mk-volume,.mk-key,.mk-key span,.mk-load {display:flex;align-items:center}
+.mk-bar {display:flex;min-height:48px;flex-wrap:wrap;gap:8px;padding:8px 21px;color:var(--mk-muted);font-size:12px;border-bottom:1px solid var(--mk-line)}
+.mk-period {gap:4px;margin-right:8px}
+.mk-period svg {margin-right:5px}
+.mk-period button {padding:6px 10px 7px;line-height:1.2;font-weight:500}
+.mk-period button[aria-pressed=true] {color:var(--mk-aqua);background:#143038}
+.mk-window {font:12px var(--mk-num);color:#92a5ba}
+.mk-date {gap:9px;margin-left:auto}
+.mk-date svg {color:var(--gold,#d4af70)}
+.mk-root .mk-now {color:var(--mk-aqua);padding:4px 6px}
+.mk-notice {gap:8px;padding:8px 20px;background:#282622;color:#dfc599;font-size:12px}
+.mk-empty {height:175px;text-align:center;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--mk-muted)}
+.mk-gridbox {
+  display:grid;
+  grid-template-columns:minmax(0,1.77fr) minmax(357px,1fr);
+  grid-template-rows:repeat(2,clamp(240px,calc(37.5vh - 25px),365px));
+}
+.mk-panel {display:flex;flex-direction:column;min-width:0;min-height:0;padding:16px 21px 0}
+.mk-side {border-left:1px solid var(--mk-line);background:#101a28;padding-inline:18px}
+.mk-pair,.mk-partners {border-top:1px solid var(--mk-line)}
+.mk-title {gap:10px;justify-content:space-between;font-size:12px;color:var(--mk-muted)}
+.mk-title b {color:#e4ecf7;margin-left:4px}
+.mk-legend {gap:clamp(7px,2.2cqw,26px);margin:9px 0 17px -7px}
+.mk-legend button {display:block;text-align:left;color:#e3eefa;padding:3px 7px 4px;line-height:1.2}
+.mk-legend button>span:first-child {display:flex;align-items:center;gap:6px;color:var(--ink);font-size:12px;margin-bottom:3px}
+.mk-legend button strong,.mk-volume strong {font:500 20px var(--mk-num);letter-spacing:-.6px}
+.mk-legend button[aria-pressed=true] {background:#223147}
+.mk-legend .mk-delta,.mk-volume .mk-delta,.mk-legend .mk-neutral {margin-left:7px;color:var(--mk-muted);font:12px var(--mk-num)}
+.mk-balance {display:grid;align-items:center;grid-template-columns:1.85fr 1fr 1fr 1fr;gap:0 6px;text-align:right;font-size:12px;padding:5px 0;flex:1}
+.mk-balance span:first-child {display:flex;align-items:center;gap:7px;text-align:left}
+.mk-balance span i {flex-shrink:0;width:6px;height:6px}
+.mk-root .mk-balance b {font:13px var(--mk-num)}
+.mk-fields {flex:none;font-size:11px;color:var(--mk-muted);margin-top:16px;padding:0 0 8px;border-bottom:1px solid var(--mk-line)}
+.mk-positive {color:#73d3ba}
+.mk-negative {color:#f18a86}
+.mk-gauge {grid-column:1/-1;height:3px;position:relative;background:#233449;border-radius:2px}
+.mk-gauge i {position:absolute;height:3px;border-radius:1px;opacity:.92}
+.mk-gauge:after {content:"";position:absolute;left:50%;top:-2px;height:7px;width:1px;background:#9aaac3}
+.mk-caption {font-size:11px;line-height:1.5;color:var(--mk-muted);margin:6px 0 16px}
+.mk-plot {position:relative;flex:1;min-width:0;margin:0 18px 34px 62px;color:var(--mk-muted);font:11px var(--mk-num);touch-action:pan-y;cursor:crosshair}
+.mk-plot>svg {position:absolute;width:100%;height:100%;top:0;left:0;overflow:visible}
+.mk-grid {position:absolute;width:100%;height:0;border-top:1px dashed #253448}
+.mk-grid span {position:absolute;right:calc(100% + 13px);transform:translateY(-50%);white-space:nowrap}
+.mk-x {position:absolute;top:calc(100% + 10px);transform:translateX(-50%);white-space:nowrap}
+.mk-trade .mk-x {top:calc(100% + 14px)}
+.mk-trade {margin-bottom:38px}
+.mk-plot .mk-end,.mk-cross>i {position:absolute;left:100%;transform:translate(-50%,-50%);box-shadow:0 0 0 2px #0d1420}
+.mk-strip {position:absolute;top:calc(100% + 6px);left:0;right:0;height:4px;border-radius:2px;overflow:hidden}
+.mk-strip i {position:absolute;height:4px;border-radius:0;opacity:.76}
+.mk-cross {position:absolute;inset-block:0;border-left:1px dashed #92acc6;pointer-events:none;z-index:2}
+.mk-cross>i {height:9px;width:9px}
+.mk-tip {position:absolute;top:40%;transform:translateY(-40%);border-radius:5px;border:1px solid #405369;padding:9px 13px;box-shadow:0 6px 30px #0007;color:#b8c9dd;background:#101b2cfa;font-size:12px;white-space:nowrap}
+.mk-tip div {display:flex;align-items:center;gap:6px;color:#e8eef7;margin-top:6px;font:12px "Segoe UI",sans-serif}
+.mk-tip b {font:12px var(--mk-num);margin-left:auto;padding-left:9px}
+.mk-pairbar {gap:9px;color:#a8bed2;flex-wrap:wrap}
+.mk-select {display:flex;align-items:center;gap:8px;height:31px;background:#101c2c;border:1px solid #31435b;padding:1px 5px 1px 9px;border-radius:5px}
+.mk-select:hover {border-color:#497581}
+.mk-select .flag {width:20px;height:auto}
+.mk-select select {height:27px;padding:0 1px;border:none;max-width:112px;font-size:13px;font-weight:500}
+.mk-select button {padding:3px;color:var(--mk-muted)}
+.mk-select button:hover {color:var(--mk-aqua)}
+.mk-load {margin-left:auto;gap:6px;color:var(--mk-muted);font-size:12px}
+.mk-volume {gap:7px;min-height:23px;margin:9px 0 18px;color:var(--mk-muted);font-size:12px;flex-wrap:wrap}
+.mk-volume strong {color:#e2ecf6}
+.mk-volume .mk-delta {margin:0;color:var(--mk-aqua)}
+.mk-key {gap:8px;margin-left:auto;flex-wrap:wrap}
+.mk-key span {gap:4px;font-size:11px}
+.mk-key i {border-radius:1px;height:4px;width:10px}
+.mk-partners {padding-inline:0}
+.mk-partners .mk-title {padding-inline:18px}
+.mk-list {overflow:auto;position:relative;scrollbar-gutter:stable;scrollbar-width:thin}
+.mk-list button,.mk-list-head {display:grid;position:relative;align-items:center;width:100%;grid-template-columns:20px minmax(0,1fr) 68px 63px 46px;gap:7px;padding:0 16px;text-align:right}
+.mk-list-head {background:#0d1624;color:var(--mk-muted);font-size:11px;padding-right:25px;margin-top:10px;height:30px;flex-shrink:0}
+.mk-list-head span:first-child {grid-column:1/3;text-align:left;overflow:hidden;text-overflow:ellipsis}
+.mk-list button {height:37px;border-bottom:1px solid #1d2b3d;color:#dbe5f1;border-radius:0;font:13px "Segoe UI",sans-serif}
+.mk-list button[aria-pressed=true] {background:#153037;color:var(--mk-aqua)}
+.mk-list button[aria-pressed=true]:before {content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--mk-aqua)}
+.mk-list button>i {position:absolute;bottom:0;left:0;height:2px;background:var(--mk-aqua);opacity:.37;border-radius:0}
+.mk-list .flag {width:19px;height:auto}
+.mk-list .mk-name {min-width:0;text-align:left;overflow:hidden;text-overflow:ellipsis}
+.mk-root .mk-share {font-size:12px;color:var(--mk-muted)}
+.mk-list .mk-state {font-size:11px}
+@media (max-height:770px) {
+  .mk-panel {padding-top:12px}
+  .mk-fields {margin-top:12px}
+  .mk-caption {margin-bottom:10px}
+  .mk-legend {margin-block:5px 12px}
+}
+@container(max-width:980px) {
+  .mk-panel:not(.mk-partners) {padding-inline:14px}
+  .mk-legend {gap:7px}
+  .mk-legend button strong,.mk-volume strong {font-size:17px}
+  .mk-volume .mk-key {gap:5px}
+  .mk-key span {font-size:10px}
+  .mk-load {font-size:11px}
+  .mk-key {margin-left:0}
+  .mk-plot {margin-left:54px}
+}
+@container(max-width:850px) {
+  .mk-gridbox {grid-template-columns:minmax(0,1fr);grid-template-rows:280px 220px 280px 300px}
+  .mk-side {border-left:none;border-top:1px solid var(--mk-line)}
+  .mk-window {display:none}
+  .mk-legend {gap:18px}
+  .mk-list button,.mk-list-head {grid-template-columns:20px minmax(0,1fr) 86px 74px 64px}
+  .mk-fields {margin-top:9px}
+  .mk-key {margin-left:auto}
+}
+@container(max-width:550px) {
+  .mk-gridbox {grid-template-rows:285px 241px 286px 285px}
+  .mk-bar {padding:8px 13px}
+  .mk-period {width:100%;justify-content:center;margin:0;gap:2px}
+  .mk-period svg {display:none}
+  .mk-period button {padding:5px}
+  .mk-date {margin-left:0}
+  .mk-now {margin-left:auto}
+  .mk-title {flex-wrap:wrap;gap:5px}
+  .mk-title h4 {letter-spacing:.9px}
+  .mk-title span {font-size:11px}
+  .mk-legend {gap:4px;justify-content:space-between;margin:9px -4px 14px}
+  .mk-legend button {padding:3px 4px}
+  .mk-legend button>span:first-child {font-size:11px;gap:3px}
+  .mk-legend button>span .icon {display:none}
+  .mk-legend .mk-delta,.mk-legend .mk-neutral {display:block;margin-left:0}
+  .mk-legend button strong {display:block;margin:4px 0 1px}
+  .mk-plot {margin-left:47px;margin-right:14px}
+  .mk-plot .mk-mid {display:none}
+  .mk-tip {font-size:11px;padding-inline:9px}
+  .mk-pairbar {gap:5px}
+  .mk-select {gap:3px;padding-left:5px}
+  .mk-select select {font-size:12px;max-width:82px}
+  .mk-select .flag {width:16px}
+  .mk-select button {padding:1px}
+  .mk-load {margin-left:0}
+  .mk-key {width:100%;margin-left:0;line-height:1.2}
+  .mk-volume {margin:8px 0 12px}
+  .mk-balance {grid-template-columns:1.8fr 1fr 1fr 1fr;font-size:11px;gap:3px}
+  .mk-root .mk-balance b {font-size:11px}
+  .mk-balance span:first-child {gap:3px}
+  .mk-list button,.mk-list-head {grid-template-columns:16px minmax(0,1fr) 60px 48px 39px;padding-inline:10px;gap:5px}
+  .mk-list-head {padding-right:17px}
+  .mk-list button,.mk-list button b,.mk-list button .mk-share {font-size:11px}
+  .mk-list .flag {width:15px}
+  .mk-list .mk-state {font-size:10px}
+}

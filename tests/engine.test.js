@@ -11,11 +11,17 @@ const approx=(a,b)=>assert.ok(Math.abs(a-b)<1e-6, 'Expected '+a+' ≈ '+b);
 const total=(list,fn)=>list.reduce((v,x)=>v+fn(x),0);
 function validate(s) {
   const live=s.nations.filter(n=>n.alive);
-  assert.ok(live.length>0&&live.length<=32);
+  assert.ok(live.length>0&&live.length<=64);
   assert.equal(s.links.length,live.length*(live.length-1)/2);
   assert.ok(s.agents.every(a=>s.nations[a.home].alive&&a.age>=20&&a.age<70));
   assert.ok(s.regions.every(r=>s.nations[r.owner].alive&&r.pop>0&&r.damage>=0&&r.damage<1));
   assert.equal(s.regions.filter(r=>r.capital).length,live.length);
+  for(const r of s.regions){
+    assert.ok(r.roads>=0&&r.roads<=100&&r.expansion>=0&&r.expansion<=100);
+    assert.ok(r.towns.length<=Engine.townLimit(r));
+    assert.ok(r.towns.every(t=>t.pop>0&&t.founded<=s.month&&t.name.length===2));
+    assert.ok(total(r.towns,t=>t.pop)<r.pop);
+  }
   for(const n of live) {
     const group=s.regions.filter(r=>r.owner===n.id);
     assert.ok(group.some(r=>r.id===n.capital&&r.capital));
@@ -24,6 +30,9 @@ function validate(s) {
     approx(total(n.ages,x=>x),1);
     assert.ok(n.ages.every(x=>x>0&&x<1));
     assert.ok(n.gdp>0&&n.pop>0&&n.debt>=0);
+    assert.ok(n.priority===null||s.regions[n.priority].owner===n.id);
+    assert.ok(n.transport>=0&&n.transport<=6);
+    approx(n.roads,total(group,r=>r.roads*r.pop)/n.pop);
     for(const key of ['stability','tech','health','education','inequality','life','unemployment']) {
       assert.ok(n[key]>=0&&n[key]<=100,key+' in bounds');
     }
@@ -32,6 +41,8 @@ function validate(s) {
   for(const l of s.links){
     assert.ok(s.nations[l.a].alive&&s.nations[l.b].alive&&l.a!==l.b);
     assert.ok(l.relation>=-100&&l.relation<=100&&l.trade>=0);
+    assert.ok(l.freight>=0&&l.freight<=l.capacity+1e-8);
+    approx(l.freight,total(Object.values(l.cargo),Math.abs));
     if(l.status==='war') assert.equal(l.trade,0);
   }
   approx(total(live,n=>n.migration),0);
@@ -127,7 +138,7 @@ test('100 / 500 / 1000 years on Elysium: territorial, fiscal and demographic inv
       assert.ok(sample.world.gdp>1e3&&sample.world.gdp<1e7);
       assert.ok(s.events.every((e,i,list)=>!i||list[i-1].id<e.id));
       t.diagnostic(JSON.stringify({year,...sample.world,live:s.nations.filter(n=>n.alive).length,
-        total:s.nations.length,events:s.nextEvent,ms:Math.round(performance.now()-start)}));
+        total:s.nations.length,towns:sample.towns.length,events:s.nextEvent,ms:Math.round(performance.now()-start)}));
     }
   }
   assert.ok(s.transfers>0);

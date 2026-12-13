@@ -2,6 +2,12 @@
   'use strict'
   const {ctx:c,$,t,esc,name,icon,flag,fmt,pop,cash,date,label,icons,types,metrics,modes}=UI
   const p=c.prefs,D=Dashboard,M=Dialogs,modal=$('modal'),popup=$('popup')
+  const narrow=matchMedia('(max-width:970px)')
+  narrow.addEventListener('change',()=>{
+    c.layout=null
+    c.left=c.right=!narrow.matches
+    if(c.playing)D.layout()
+  })
   let toastId,audio,gain,lastSave=0,saving=false,pressed=false,lastWrite=0,advancing=false
   const toast=text=>{
     clearTimeout(toastId)
@@ -39,13 +45,19 @@
     if(c.playing) D.layout()
     else D.intro()
   }
-  function hover(id,rid,x,y){
+  function hover(id,rid,x,y,townId=null){
     const el=$('hint')
     el.hidden=id==null||!popup.hidden||modal.open
     if(el.hidden)return
     const n=c.s.nations[id],r=rid!=null?c.s.regions[rid]:null
     const pair=c.s.links.find(l=>l.a===id&&l.b===c.selected||l.b===id&&l.a===c.selected)
+    const town=townId==null?null:r?.towns[townId]
     const info=[]
+    if(town)info.push(name(town.name)+' · '+pop(town.pop)+' · '+date(town.founded))
+    if(c.mode==='transport'){
+      info.push(label('roads')+' '+fmt(r?r.roads:n.roads,0)+'/100')
+      if(pair)info.push(name(c.s.nations[c.selected].name)+' ↔ '+name(n.name)+' · '+fmt(100*pair.freight/pair.capacity,0)+'%')
+    }
     if(c.mode==='resources'&&r)info.push(['food','ore','energy'].map(k=>label(k)+' '+fmt(r[k],2)+'×').join(' · '))
     if(['tech','life'].includes(c.mode))info.push(label(c.mode)+' '+fmt(n[c.mode])+' / 100')
     if(c.mode==='trade')info.push(label('trade')+' '+cash(n.trade))
@@ -60,16 +72,19 @@
     el.style.left=Math.min(x+15,innerWidth-el.offsetWidth-12)+'px'
     el.style.top=Math.min(y+15,innerHeight-el.offsetHeight-12)+'px'
   }
-  function choose(id,rid=null,focus=false){
+  function choose(id,rid=null,focus=false,town=null){
     if(!c.s.nations[id]?.alive)return
     c.selected=id
     c.region=rid
+    c.town=town
+    c.partner=null
     c.tab='overview'
     c.right=true
+    if(narrow.matches)c.left=false
     $('hint').hidden=true
     D.mapUI()
     D.paint(true)
-    if(focus)c.map.focus(id,rid)
+    if(focus)c.map.focus(id,rid,town)
     $('countries').querySelector('.current')?.scrollIntoView({block:'nearest'})
   }
   globalThis.App={choose}
@@ -121,7 +136,7 @@
     }
     if(!s.nations[c.selected].alive||c.region!=null&&s.regions[c.region].owner!==c.selected){
       c.selected=c.region==null?strongest(s):s.regions[c.region].owner
-      c.region=null;c.tab='overview'
+      c.region=null;c.town=null;c.tab='overview'
     }
     if(!fast){
       D.paint()
@@ -182,13 +197,13 @@
     const selected=s.nations[v.selected]?.alive?v.selected:strongest(s)
     c.map?.destroy()
     Object.assign(c,{s,selected,role:v.role,mode:modes.includes(v.mode)?v.mode:'political',
-      tab:'overview',region:null,left:true,right:true,bottom:true,metric:'gdp',filter:'',countryFilter:'',type:'all',query:''})
+      tab:'overview',region:null,town:null,layout:null,left:!narrow.matches,right:!narrow.matches,bottom:true,metric:'gdp',filter:'',countryFilter:'',type:'all',query:''})
     s.player=v.role==='ruler'?selected:null
     if(v.role==='ruler'&&s.nations[v.player]?.alive)s.player=v.player
     lastSave=s.month;lastWrite=-Infinity
     showGame()
     c.geo=geo
-    c.map=Atlas.create($('atlas'),geo,s,{select:choose,hover})
+    c.map=Atlas.create($('atlas'),geo,s,{select:(id,rid,town)=>choose(id,rid,false,town),hover})
     D.layout()
   }
   async function load(source){
@@ -233,7 +248,8 @@
     const patch={}
     for(const input of modal.querySelectorAll('[data-key]')){
       if(input.tagName==='SELECT'){
-        if(input.options[input.selectedIndex].defaultSelected===false)patch[input.dataset.key]=input.value
+        if(!input.options[input.selectedIndex].defaultSelected)patch[input.dataset.key]=
+          input.dataset.key==='priority'?(input.value===''?null:+input.value):input.value
       }else if(input.defaultValue!==input.value)patch[input.dataset.key]=+input.value
     }
     if(Object.keys(patch).length)Engine.edit(c.s,c.selected,patch)
@@ -242,7 +258,7 @@
   }
   const confirmReplace=()=>!c.s||confirm(t('Текущий мир будет заменён. Несохранённые изменения пропадут. Продолжить?','Replace your current world and lose unsaved changes?'))
   async function run(cmd,el){
-    const [act,arg]=cmd.split(':')
+    const [act,arg,sub]=cmd.split(':')
     if(!['layers','rank','type'].includes(act)||arg)popup.hidden=true
     switch(act){
       case 'lang':p.lang=1-p.lang;saveSettings();paint();break
@@ -285,9 +301,14 @@
       }
       case 'nation':choose(+arg);break
       case 'locate':modal.close();choose(+arg,null,true);break
-      case 'focus':c.map.focus(c.selected,c.region);break
+      case 'focus':c.map.focus(c.selected,c.region,c.town);break
       case 'city':choose(c.s.regions[+arg].owner,+arg,true);break
-      case 'tab':c.region=null;c.tab=arg;D.right(true);break
+      case 'town':modal.close();choose(c.s.regions[+arg].owner,+arg,true,+sub);break
+      case 'tab':c.region=null;c.town=null;c.partner=null;c.tab=arg;D.paint(true);break
+      case 'corridor':c.partner=+arg;D.right(true);break
+      case 'transportMap':
+        if(narrow.matches)c.right=false
+        layer('transport');c.map.home();break
       case 'compare':M.show('analytics');modal.querySelector('[data-view="compare"]').click();break
       case 'nationalHistory':c.countryFilter=c.selected;c.type='all';c.query='';D.feed();M.show('history');break
       case 'worldHistory':c.countryFilter='';c.query='';M.show('history');break
@@ -297,11 +318,14 @@
       case 'years':$('years').value=arg;break
       case 'speed':p.speed=+arg;c.running=true;saveSettings();D.top();break
       case 'step':c.running=false;step(1);break
-      case 'left':case 'right':case 'bottom':c[act]=!c[act];D.layout();break
+      case 'left':case 'right':case 'bottom':
+        c[act]=!c[act]
+        if(narrow.matches&&act!=='bottom'&&c[act])c[act==='left'?'right':'left']=false
+        D.layout();break
       case 'hide':
         if(c.left||c.right||c.bottom){
           c.layout=[c.left,c.right,c.bottom];c.left=c.right=c.bottom=false
-        }else [c.left,c.right,c.bottom]=c.layout||[true,true,true]
+        }else [c.left,c.right,c.bottom]=c.layout||[!narrow.matches,!narrow.matches,true]
         D.layout();break
       case 'nextMode':layer(modes[(modes.indexOf(c.mode)+1)%modes.length]);break
       case 'in':c.map.zoom(1.38);break
@@ -372,6 +396,20 @@
     if(e.ctrlKey||e.altKey||e.metaKey||!$('busy').hidden)return
     if(c.playing&&e.code==='KeyJ'&&e.target.tagName!=='INPUT'){e.preventDefault();M.show('advance');return}
     if(e.target.tagName==='INPUT'){if(e.code==='Escape')run('search');return}
+    if(c.playing){
+
+      const arrows={ArrowLeft:[-80,0],ArrowRight:[80,0],ArrowUp:[0,-80],ArrowDown:[0,80]}
+      const delta=e.shiftKey?arrows[e.code]:null
+      if(delta){e.preventDefault();c.map.pan(...delta);return}
+      if(e.code==='KeyB'){e.preventDefault();M.show('markets');return}
+      if(e.code==='F6'){
+        e.preventDefault();c.navigation=!c.navigation
+        if(c.navigation)$('brand').focus()
+        toast(c.navigation?t('Tab переключает фокус. F6 — вернуться к карте.','Tab moves focus. F6 returns to the map.'):t('Управление картой','Map controls'))
+        return
+      }
+      if(c.navigation&&['Tab','Space','Enter'].includes(e.code))return
+    }
     if(e.code==='Escape'&&!popup.hidden){popup.hidden=true;return}
     const cmd={Space:'play',ArrowRight:'step',Digit1:'speed:1',Digit2:'speed:3',Digit3:'speed:12',Digit4:'speed:60',KeyM:'nextMode',KeyA:'analytics',KeyH:'history',KeyS:'save',KeyL:'load',KeyF:'fullscreen',Escape:'menu',Tab:'hide',Slash:'keys',Equal:'in',Minus:'out',Digit0:'home',NumpadAdd:'in',NumpadSubtract:'out'}[e.code]
     if(cmd&&(c.playing||['fullscreen','load','keys'].includes(cmd))){

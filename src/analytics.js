@@ -95,6 +95,7 @@
 
     function render() {
       const scroller = root.querySelector('.an-table')?.scrollTop || 0;
+      const navScroll = root.querySelector('.an-overview nav')?.scrollLeft || 0;
       const living = state.nations.filter(n => cutoff.nations[n.id]);
       compared = compared.filter(id => cutoff.nations[id]);
       const span = cutoff.month - timeline[0].month;
@@ -252,6 +253,7 @@
           </tr></thead><tbody>${table}</tbody></table>
         </div>`;
       if (scroller) root.querySelector('.an-table').scrollTop = scroller;
+      if (navScroll) root.querySelector('.an-overview nav').scrollLeft = navScroll;
       root.querySelector('.an-dates select').value = String(cutoff.month);
 
       const plot = root.querySelector('.an-plot'), cursor = plot.querySelector('.an-cursor');
