@@ -1,0 +1,25 @@
+// Assemble a self-contained offline edition from the very same local sources.
+const fs=require('node:fs')
+const path=require('node:path')
+const {createHash}=require('node:crypto')
+const root=path.join(__dirname,'..')
+const read=file=>fs.readFileSync(path.join(root,file),'utf8').replace(/\r\n/g,'\n')
+const image=(file,mime)=>'data:image/'+mime+';base64,'+fs.readFileSync(path.join(root,'assets',file)).toString('base64')
+const emblem=image('emblem.svg','svg+xml')
+const scripts=[]
+let html=read('index.html')
+  .replace(/<link rel="stylesheet" href="(.+?)">/g,(_,file)=>'<style>'+read(file).replace('../assets/dawn.png',image('dawn.png','png'))+'</style>')
+  .replace(/<script src="(.+?)"><\/script>/g,(_,file)=>{
+    const code=read(file).replaceAll('assets/emblem.svg',emblem)
+    if(/<\/script/i.test(code))throw Error(file)
+    const hash=createHash('sha256').update(code).digest('base64')
+    scripts.push("'sha256-"+hash+"'")
+    return '<script>'+code+'</script>'
+  })
+  .replaceAll('assets/emblem.svg',emblem)
+  .replace("script-src 'self' file:",'script-src '+scripts.join(' '))
+  .replace('</body>',()=> '<!--\n'+read('assets/lucide-LICENSE')+'\n-->\n</body>')
+const dist=path.join(root,'dist')
+fs.mkdirSync(dist,{recursive:true})
+fs.writeFileSync(path.join(dist,'PROJECT GENESIS.html'),html)
+console.log('dist/PROJECT GENESIS.html',Buffer.byteLength(html),'bytes')

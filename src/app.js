@@ -2,7 +2,7 @@
   'use strict'
   const {ctx:c,$,t,esc,name,icon,flag,fmt,pop,cash,date,label,icons,types,metrics,modes}=UI
   const p=c.prefs,D=Dashboard,M=Dialogs,modal=$('modal'),popup=$('popup')
-  let toastId,audio,gain,lastSave=0,saving=false,pressed=false
+  let toastId,audio,gain,lastSave=0,saving=false,pressed=false,lastWrite=0,advancing=false
   const toast=text=>{
     clearTimeout(toastId)
     $('toast').textContent=text
@@ -44,7 +44,19 @@
     el.hidden=id==null||!popup.hidden||modal.open
     if(el.hidden)return
     const n=c.s.nations[id],r=rid!=null?c.s.regions[rid]:null
-    el.innerHTML=flag(n)+name(n.name)+(r?' · '+name(r.name):'')+'<small>'+pop(r?r.pop:n.pop)+' &nbsp; / &nbsp; '+(r?label(r.biome)+' '+fmt(r.climate,0)+' °C':cash(n.gdp))+'</small>'
+    const pair=c.s.links.find(l=>l.a===id&&l.b===c.selected||l.b===id&&l.a===c.selected)
+    const info=[]
+    if(c.mode==='resources'&&r)info.push(['food','ore','energy'].map(k=>label(k)+' '+fmt(r[k],2)+'×').join(' · '))
+    if(['tech','life'].includes(c.mode))info.push(label(c.mode)+' '+fmt(n[c.mode])+' / 100')
+    if(c.mode==='trade')info.push(label('trade')+' '+cash(n.trade))
+    if(c.mode==='population')info.push(t('Миграция за год ','Annual migration ')+UI.signed(n.migration*1000)+t(' тыс.','k'))
+    if(c.mode==='economy')info.push(t('ВВП на человека ','GDP per capita ')+'$'+fmt(1000*n.gdp/n.pop,0))
+    if(pair&&['trade','diplomacy','population'].includes(c.mode)){
+      const flow=pair.migration*(pair.b===id?1:-1)
+      const value=c.mode==='trade'?cash(pair.trade):c.mode==='diplomacy'?label(pair.status)+' '+UI.signed(pair.relation,0):UI.signed(flow*1000)+t(' тыс.','k')
+      info.push(name(c.s.nations[c.selected].name)+' ↔ '+name(n.name)+' &nbsp; '+value)
+    }
+    el.innerHTML=flag(n)+name(n.name)+(r?' · '+name(r.name):'')+'<small>'+pop(r?r.pop:n.pop)+' &nbsp; / &nbsp; '+(r?label(r.biome)+' '+fmt(r.climate,0)+' °C':cash(n.gdp))+'</small>'+info.map(text=>'<small>'+text+'</small>').join('')
     el.style.left=Math.min(x+15,innerWidth-el.offsetWidth-12)+'px'
     el.style.top=Math.min(y+15,innerHeight-el.offsetHeight-12)+'px'
   }
@@ -73,40 +85,74 @@
     try{c.slots=await Archive.list()}catch{c.slots=[]}
   }
   async function save(slot){
-    await Archive.write(slot,c.s,view())
-    await refresh()
+    const meta=await Archive.write(slot,c.s,view())
+    c.slots=[meta,...c.slots.filter(item=>item.slot!==slot)]
     if(slot!=='auto') {
       modal.close()
       toast(t('Мир сохранён','World saved'))
     }
   }
-  function autosave(){
+  function autosave(force=false){
     if(!p.autosave||saving||c.s.month-lastSave<p.autosave)return
+    // Keep fast playback from constantly rewriting a multi-megabyte archive.
+    if(!force&&c.running&&performance.now()-lastWrite<6500)return
+    lastWrite=performance.now()
     saving=true
     lastSave=c.s.month
     save('auto').catch(()=>toast(t('Не удалось записать автосохранение. Скачайте файл мира.','Autosave failed. Export a file.'))).finally(()=>saving=false)
   }
-  function step(months){
+  function step(months,fast=false){
     const s=c.s
+    const firstId=s.nextEvent
     for(let i=0;i<months;i++){
       const before=s.nextEvent
       Engine.step(s)
-      if(p.stopWar&&s.events.some(e=>e.id>before&&e.title[1].startsWith('Conflict begins'))){
-        c.running=false
+      if(p.stopWar&&s.nextEvent!==before&&s.events.findLast(e=>e.id>before&&e.declaration)){
+        c.running=false;advancing=false
         toast(t('Начался конфликт. Время остановлено.','Conflict began. Time paused.'))
         break
       }
     }
+    const bulletin=!fast&&s.nextEvent!==firstId&&s.events.findLast(e=>e.id>firstId&&(e.major||e.declaration||e.type==='nature'&&e.a===c.selected))
+    if(bulletin&&(!p.stopWar||!bulletin.declaration))toast(bulletin.title[p.lang])
     if(c.role==='ruler'&&!s.nations[s.player]?.alive){
-      s.player=null;c.role='observer';c.running=false;D.mapUI()
+      s.player=null;c.role='observer';c.running=false;advancing=false;D.mapUI()
       toast(t('Государство распалось. Включено наблюдение.','Your nation dissolved. Observer mode enabled.'))
     }
     if(!s.nations[c.selected].alive||c.region!=null&&s.regions[c.region].owner!==c.selected){
       c.selected=c.region==null?strongest(s):s.regions[c.region].owner
       c.region=null;c.tab='overview'
     }
-    D.paint()
-    autosave()
+    if(!fast){
+      D.paint()
+      autosave()
+    }
+  }
+  async function advance(){
+    const years=$('years')
+    if(!years.reportValidity())return
+    const end=c.s.month+12*Number(years.value)
+    if(end<=c.s.month)return
+    c.running=false
+    advancing=true
+    $('halt').hidden=false
+    $('halt').textContent=t('Остановить','Stop')
+    try{
+      await busy(async()=>{
+        while(advancing&&c.s.month<end){
+          const begin=performance.now()
+          do{step(Math.min(12,end-c.s.month),true)}
+          while(advancing&&c.s.month<end&&performance.now()-begin<23)
+          $('busy').querySelector('span').textContent=date(c.s.month)+' / '+date(end)
+          await new Promise(resolve=>setTimeout(resolve,1))
+        }
+      })
+    }finally{
+      $('halt').hidden=true
+      advancing=false
+      D.layout()
+      autosave(true)
+    }
   }
   let last=performance.now(),carry=0
   setInterval(()=>{
@@ -129,7 +175,7 @@
   }
   function setupGame(s,geo,v){
     // Validate the new world before replacing a live session.
-    if(geo.regions.length!==s.regions.length)throw Error('geometry')
+    if(geo.regions.length!==s.regions.length||geo.regions.some((r,i)=>s.regions[i].x!==r.x||s.regions[i].y!==r.y))throw Error('geometry')
     Engine.stats(s)
     const probe=structuredClone(s)
     Engine.step(probe)
@@ -139,8 +185,9 @@
       tab:'overview',region:null,left:true,right:true,bottom:true,metric:'gdp',filter:'',countryFilter:'',type:'all',query:''})
     s.player=v.role==='ruler'?selected:null
     if(v.role==='ruler'&&s.nations[v.player]?.alive)s.player=v.player
-    lastSave=s.month
+    lastSave=s.month;lastWrite=-Infinity
     showGame()
+    c.geo=geo
     c.map=Atlas.create($('atlas'),geo,s,{select:choose,hover})
     D.layout()
   }
@@ -152,17 +199,17 @@
   async function busy(fn){
     modal.close()
     $('busy').hidden=false
-    $('busy').lastElementChild.textContent=t('Подготовка мира','Preparing world')
+    $('busy').querySelector('span').textContent=t('Подготовка мира','Preparing world')
     try{
       await new Promise(resolve=>setTimeout(resolve,70))
       await fn()
     }finally{$('busy').hidden=true}
   }
   async function generate(){
-    const config={seed:$('seed').value.trim()||'Elysium',count:+$('countWorld').value,land:+$('land').value/100,temperature:+$('temperature').value}
+    const config=M.configuration()
+    const geo=M.geography(config)
     const role=$('role').value
     await busy(()=>{
-      const geo=Atlas.generate(config.seed,config.count,config.land,config.temperature)
       const s=Engine.create(config,geo.regions)
       Engine.step(s,240)
       setupGame(s,geo,{role})
@@ -214,9 +261,13 @@
         else if(c.playing)modal.close()
         else{showGame();D.layout()}
         break
+      case 'create':
+        M.show('create')
+        if(c.s){$('seed').value='GEN-'+crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase();M.preview()}
+        break
       case 'landing':
         modal.close();c.running=false;c.playing=false;$('game').hidden=true;$('intro').hidden=false;D.intro();break
-      case 'dice':$('seed').value='GEN-'+crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase();break
+      case 'dice':$('seed').value='GEN-'+crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase();M.preview();break
       case 'generate':if(confirmReplace())await generate();break
       case 'changeRole':assign($('role').value,$('role').value==='ruler'?+$('player').value:c.selected);modal.close();break
       case 'enact':enact();break
@@ -237,7 +288,13 @@
       case 'focus':c.map.focus(c.selected,c.region);break
       case 'city':choose(c.s.regions[+arg].owner,+arg,true);break
       case 'tab':c.region=null;c.tab=arg;D.right(true);break
-      case 'play':c.running=!c.running;carry=0;D.top();break
+      case 'compare':M.show('analytics');modal.querySelector('[data-view="compare"]').click();break
+      case 'nationalHistory':c.countryFilter=c.selected;c.type='all';c.query='';D.feed();M.show('history');break
+      case 'worldHistory':c.countryFilter='';c.query='';M.show('history');break
+      case 'play':c.running=!c.running;carry=0;D.top();if(!c.running)autosave(true);break
+      case 'jump':await advance();break
+      case 'stopJump':advancing=false;break
+      case 'years':$('years').value=arg;break
       case 'speed':p.speed=+arg;c.running=true;saveSettings();D.top();break
       case 'step':c.running=false;step(1);break
       case 'left':case 'right':case 'bottom':c[act]=!c[act];D.layout();break
@@ -285,12 +342,13 @@
   document.addEventListener('fullscreenchange',()=>paint())
   document.addEventListener('input',e=>{
     const el=e.target
-    if(el.type==='range')el.nextElementSibling.textContent=el.value+el.nextElementSibling.dataset.unit
+    if(el.type==='range'&&el.nextElementSibling?.tagName==='OUTPUT')el.nextElementSibling.textContent=el.value+el.nextElementSibling.dataset.unit
     if(el.id==='searchBox'){c.filter=el.value;D.countries()}
     if(el.id==='role')M.roleInfo()
+    if(['seed','land','countWorld','temperature'].includes(el.id))M.preview()
     if(el.id==='partner')M.pact()
     if(['category','who','query'].includes(el.id)){
-      c.type=$('category').value;c.countryFilter=$('who').value;c.query=$('query').value
+      c.type=$('category').value;c.countryFilter=$('who').value===''?'':+$('who').value;c.query=$('query').value
       M.historyRows();D.feed()
     }
   })
@@ -304,12 +362,15 @@
     }catch(err){report(err)}
   }
   $('modal').addEventListener('submit',e=>{e.preventDefault();enact()})
+  modal.addEventListener('close',()=>{if(!modal.open){Replay.close();M.clearDraft()}})
   document.addEventListener('keydown',e=>{
     if(modal.open){
       if(e.code==='Enter'&&modal.className==='create'&&e.target.tagName==='INPUT'){e.preventDefault();run('generate').catch(report)}
       return
     }
+    if(advancing&&e.code==='Escape')advancing=false
     if(e.ctrlKey||e.altKey||e.metaKey||!$('busy').hidden)return
+    if(c.playing&&e.code==='KeyJ'&&e.target.tagName!=='INPUT'){e.preventDefault();M.show('advance');return}
     if(e.target.tagName==='INPUT'){if(e.code==='Escape')run('search');return}
     if(e.code==='Escape'&&!popup.hidden){popup.hidden=true;return}
     const cmd={Space:'play',ArrowRight:'step',Digit1:'speed:1',Digit2:'speed:3',Digit3:'speed:12',Digit4:'speed:60',KeyM:'nextMode',KeyA:'analytics',KeyH:'history',KeyS:'save',KeyL:'load',KeyF:'fullscreen',Escape:'menu',Tab:'hide',Slash:'keys',Equal:'in',Minus:'out',Digit0:'home',NumpadAdd:'in',NumpadSubtract:'out'}[e.code]

@@ -766,7 +766,8 @@
       const label = nameHits.find(b => b.x <= px && b.x2 >= px && b.y <= py && b.y2 >= py);
       const region = city?.r || label || (gx >= 0 && gx < W && gy >= 0 && gy < H && s.regions[cells[gy * W + gx]]);
       const id = region ? region.owner : -1;
-      const rid = city?.r.id ?? label?.region ?? null;
+      const local = ['climate','resources','geographic'].includes(opts.mode);
+      const rid = city?.r.id ?? label?.region ?? (local ? region?.id : null) ?? null;
       if (id !== over) { over = id; request(); }
       canvas.style.cursor = region ? 'pointer' : 'grab';
       if (select) {
@@ -832,5 +833,18 @@
     };
   }
 
-  globalThis.Atlas = { generate, create };
+  // Sample the same relief shader as the atlas, without allocating a second viewer.
+  function preview(canvas, geo) {
+    const ctx = canvas.getContext('2d');
+    canvas.width = W; canvas.height = H;
+    const {base} = relief(geo, depthField(geo.cells), 1);
+    ctx.putImageData(base, 0, 0);
+    ctx.lineWidth = .75;
+    for (const {a,b,path} of boundaries(geo.cells)) {
+      if (a >= 0 && geo.regions[a].owner === geo.regions[b].owner) continue;
+      ctx.strokeStyle = a < 0 ? '#99cadc98' : '#f8e6a3d8';
+      ctx.stroke(path);
+    }
+  }
+  globalThis.Atlas = { generate, create, preview };
 })();

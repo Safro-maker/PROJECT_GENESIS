@@ -452,7 +452,7 @@
     const entry=record(s,key,a,[titles[status][0]+' • '+a.name[0]+' — '+b.name[0],titles[status][1]+' • '+a.name[1]+' — '+b.name[1]],
       [ru+' '+texts[status][0],en+' '+texts[status][1]],b,cause);
     l.trigger=entry.id;
-    if(status==='war') { l.relation=-88; a.shock+=6; b.shock+=6; a.cause=b.cause=entry.id; }
+    if(status==='war') { entry.declaration=true; l.relation=-88; a.shock+=6; b.shock+=6; a.cause=b.cause=entry.id; }
     else if(status==='peace') l.relation=end?-17:7;
     else if(status==='alliance') l.relation=Math.max(70,l.relation);
     else if(status==='trade') l.relation=Math.max(45,l.relation);
@@ -662,7 +662,22 @@
     const world={pop:round(pop),gdp:round(sum(live,n=>n.gdp)),territory:s.transfers,trade:round(sum(live,n=>n.exports))};
     for(const k of indices) world[k]=round(sum(live,n=>n[k]*n.pop)/pop);
     const keys=['pop','gdp','trade','territory',...indices];
-    return {month:s.month,world,nations:s.nations.map(n=>n.alive?obj(keys,k=>round(n[k])):null)};
+    // One character packs a permanent nation id (5 bits) and the capital flag.
+    const borders=s.regions.map(r=>String.fromCharCode(48+r.owner+(r.capital?32:0))).join('');
+    const residents=s.regions.map(r=>Math.round(r.pop*100));
+    return {month:s.month,world,borders,residents,nations:s.nations.map(n=>n.alive?obj(keys,k=>round(n[k])):null)};
+  }
+
+  function historicalMap(s,frame) {
+    const nations=s.nations.map(n=>({id:n.id,name:n.name,color:n.color,alive:!!frame.nations[n.id],
+      capital:-1,...frame.nations[n.id]}));
+    const regions=s.regions.map((r,i)=>{
+      const code=frame.borders.charCodeAt(i)-48;
+      const owner=code&31, capital=code>=32;
+      if(capital) nations[owner].capital=i;
+      return {...r,owner,capital,pop:frame.residents[i]/100};
+    });
+    return {nations,regions,links:[],month:frame.month};
   }
 
   function step(s,months=1) {
@@ -727,5 +742,5 @@
     return n;
   }
 
-  globalThis.Engine={create,step,stats,edit,diplomacy,govs:[...govs],fields:[...fields]};
+  globalThis.Engine={create,step,stats,historicalMap,edit,diplomacy,govs:[...govs],fields:[...fields]};
 })();

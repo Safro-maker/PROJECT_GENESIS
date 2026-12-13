@@ -25,7 +25,7 @@
 <div id="popup" hidden></div>
 <div id="hint" role="tooltip" hidden></div>
 <div id="toast" role="status" hidden></div>
-<div id="busy" hidden><img src="assets/emblem.svg" width="70" alt=""><span></span></div>
+<div id="busy" hidden><img src="assets/emblem.svg" width="70" alt=""><span></span><button class="action" id="halt" data-act="stopJump" hidden></button></div>
 <input id="import" type="file" accept=".json,application/json" hidden>
 <noscript>Включите JavaScript для запуска симуляции.</noscript>
 <script src="assets/icons.js"></script>
@@ -34,6 +34,7 @@
 <script src="src/engine.js"></script>
 <script src="src/ui.js"></script>
 <script src="src/analytics.js"></script>
+<script src="src/replay.js"></script>
 <script src="src/dashboard.js"></script>
 <script src="src/dialogs.js"></script>
 <script src="src/app.js"></script>

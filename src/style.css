@@ -80,6 +80,10 @@ button.primary:hover{background:#74efdb;box-shadow:0 0 32px #38d9c52b}
 .global b{font-size:16px;font-weight:600;letter-spacing:-.4px}
 #clock{gap:9px;font-weight:600;font-size:15px;margin-right:1.1vw;font-variant-numeric:tabular-nums;white-space:nowrap}
 #clock .icon{color:var(--gold)}
+#clock{padding:7px;border-radius:4px}
+.quickYears{display:flex;gap:7px;margin:12px 0 16px}
+.quickYears button{font:13px var(--mono);flex:1;padding:7px;min-height:34px}
+#busy .action{min-width:170px}
 .time{gap:3px;padding:4px;border:1px solid var(--line);background:var(--bg);border-radius:6px}
 .time button{height:29px;min-width:30px;border-radius:3px;justify-content:center;color:#97a9c1;font:13px var(--mono);padding:0 5px}
 .time .run{background:var(--accent);color:#05221f}
@@ -143,6 +147,9 @@ button.analytics:hover{background:#163739}
 .relation .flag{width:19px}
 .relation b{min-width:25px;text-align:right}
 .relation small{font-size:11px}
+.countryNews{width:100%;margin-top:20px;font-size:13px;color:#b9c9de}
+.row.relation small{max-width:38%;overflow:hidden;text-overflow:ellipsis}
+.row.relation b{flex-shrink:0}
 .ages{background:#263348;display:flex;height:7px;margin:5px 0 9px;border-radius:5px;overflow:hidden}
 .ages div:first-child{background:var(--accent)}
 .ages div:nth-child(2){background:#638fd1}
@@ -173,7 +180,7 @@ button.ib.glass{width:36px;padding:0}
 #hint{pointer-events:none;font-size:14px;font-weight:500;padding:10px 14px}
 #hint .flag{margin-right:8px}
 #hint small{display:block;margin-top:6px;font:13px var(--mono)}
-#toast{bottom:6vh;left:50%;transform:translateX(-50%);padding:12px 22px;pointer-events:none;border-color:#487076}
+#toast{top:12vh;left:50%;transform:translateX(-50%);padding:12px 22px;pointer-events:none;border-color:#487076}
 #busy{background:#080d16ec;display:flex;align-items:center;justify-content:center;gap:24px;flex-direction:column;z-index:10;font-size:15px;letter-spacing:2px;text-transform:uppercase}
 #busy img{animation:pulse 1.3s infinite}
 /* Chronology */
@@ -186,6 +193,13 @@ button.ib.glass{width:36px;padding:0}
 .news time{font:12px var(--mono);color:#8a9db7;min-width:80px;text-align:left}
 .news .icon:first-of-type{color:var(--ink,var(--accent))}
 .news strong{font-weight:400;text-overflow:ellipsis;overflow:hidden}
+.news span{display:none}
+@media(min-width:1000px){
+  #latest .news strong{flex:0 0 max(338px,25vw)}
+  #latest .news span{display:block;color:#90a0b7;font-size:12px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #latest .news small{flex:none}
+  #latest .news i{min-width:8px}
+}
 .news small{width:74px}
 .news .flag{width:18px}
 .news .icon:last-child{color:#758ba5}
@@ -225,7 +239,14 @@ kbd{background:#0b1321;border:1px solid #2d3e56;border-radius:4px;min-width:34px
 .slot>button:first-child:hover{border-color:#427570}
 .slot>button div{overflow:hidden;text-overflow:ellipsis}
 .slot small{display:block}
-.worldArt{height:clamp(75px,15vh,170px);margin:-18px -24px 14px;background:url(../assets/dawn.png) center 52% / cover}
+dialog.create{width:min(960px,94vw)}
+.worldConfig{display:grid;grid-template-columns:1.04fr 1fr;align-items:center;gap:28px}
+.previewPane{min-width:0}
+#preview{width:100%;aspect-ratio:1.6;border-radius:6px;border:1px solid #2d455e;background:#091829;display:block}
+#geoInfo{margin:12px 0;color:var(--gold);font:13px var(--mono);white-space:pre-wrap}
+.previewPane .note{margin-bottom:0!important}
+.controlsPane .note{min-height:40px}
+@media(max-width:850px){.worldConfig{grid-template-columns:1fr;gap:12px}dialog.create{width:min(480px,94vw)}#preview{max-height:160px;object-fit:contain}}
 dialog.menu{width:530px}
 dialog.analytics{width:min(1050px,96vw)}
 .analytics #body{padding:0}
@@ -321,3 +342,22 @@ dialog.history,dialog.edit,dialog.policy,dialog.event{width:min(770px,94vw)}
   .corner{gap:7px}
   .mapTop,.mapFoot{gap:4px}
 }
+
+dialog.replay{width:min(1120px,96vw)}
+.replay #body{padding:0}
+.replayStage{position:relative;height:min(60vh,640px)}
+#past{width:100%;height:100%;display:block}
+#pastInfo{position:absolute;left:15px;top:15px;background:#0d1420dc;border:1px solid var(--line);border-radius:5px;padding:10px 14px;pointer-events:none}
+#pastInfo .flag,#pastChanges .flag{margin-right:8px}
+#pastInfo small{display:block;font:12px var(--mono);margin-top:5px;color:#cddced}
+#fitPast{position:absolute;bottom:15px;right:15px}
+.replayStats,.replayTime{display:flex;align-items:center;padding:10px 20px;gap:14px}
+.replayStats strong{font:17px var(--mono);color:var(--gold)}
+.replayStats span{color:#c6d8e8;font:13px var(--mono)}
+.replayStats button,.feedHead button[data-act=worldHistory]{color:var(--accent);font-size:13px}
+.track{flex:1;position:relative}
+.track input{width:100%;display:block}
+.track b{position:absolute;top:22px;width:2px;height:5px;background:var(--gold)}
+#pastPlay{color:var(--accent)}
+#pastChanges{font-size:13px;color:#b8cadd;padding:4px 20px 16px;text-align:center}
+@media(max-width:700px){.feedHead button[data-act=replay],.replayStats span{display:none}}

@@ -153,3 +153,22 @@ if (process.env.GENESIS_EXTENDED==='1') {
     });
   }
 }
+
+test('Historical geography preserves former capitals, regional population and ownership without mutating the present',()=>{
+  const s=initial(), original=s.regions.map(r=>[r.owner,r.capital,Math.round(r.pop*100)])
+  Engine.step(s,2400)
+  assert.ok(s.transfers>0)
+  const before=JSON.stringify(s)
+  const restored=Engine.historicalMap(s,s.history[0])
+  assert.deepEqual(restored.regions.map(r=>[r.owner,r.capital,Math.round(r.pop*100)]),original)
+  for(const frame of s.history){
+    const map=Engine.historicalMap(s,frame)
+    for(const n of map.nations.filter(n=>n.alive)){
+      assert.equal(map.regions[n.capital].owner,n.id)
+      assert.equal(map.regions.filter(r=>r.owner===n.id).length,n.territory)
+    }
+  }
+  assert.equal(JSON.stringify(s),before)
+  s.history[0].borders='broken'
+  assert.throws(()=>Archive.decode(Archive.encode(s,{role:'observer'})),/data/)
+})

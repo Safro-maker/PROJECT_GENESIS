@@ -10,13 +10,34 @@
   const nationPicker=(key,id,except,dead=false)=>select(key,c.s.nations.filter(n=>(dead||n.alive)&&n.id!==except).map(n=>n.id),id,k=>name(c.s.nations[k].name))
   const roleText=()=>[t('Все решения принимают сами страны. Наблюдайте за развитием мира.','Nations govern themselves. Watch the world evolve.'),t('Выберите любую страну, чтобы изменить её экономику, ресурсы, климат и общество.','Select any nation to edit its economy, resources, climate and society.'),t('Задайте бюджет, приоритет науки и дипломатический курс одной страны.','Set fiscal policy, research goals and diplomacy for a single nation.')][roles.indexOf($('role').value)]
   const roleChoice=role=>field(label('mode'),select('role',roles,role))+'<p class="note" id="roleText"></p>'
-  const keys=()=>[['Space',t('Пуск / пауза','Play / pause')],['→',t('Следующий месяц','Next month')],['1 – 4',t('Скорость времени','Simulation speed')],['+ / − / 0',t('Масштаб / весь мир','Zoom / fit world')],['Tab',t('Скрыть / вернуть панели','Toggle panels')],['M',t('Следующий слой карты','Next map layer')],['A',label('analytics')],['H',label('history')],['S / L',t('Сохранить / загрузить','Save / load')],['F',t('Полный экран','Full screen')],['Esc',t('Закрыть окно / меню','Close dialog / menu')],['?',label('keys')]].map(([k,v])=>field(v,'<kbd>'+k+'</kbd>')).join('')+note(t('Тяните карту мышью, вращайте колесо для приближения. Щелчок по городу открывает его регион.','Drag to pan and scroll to zoom. Click a city to inspect its region.'))
+  const keys=()=>[['Space',t('Пуск / пауза','Play / pause')],['→',t('Следующий месяц','Next month')],['J',label('advance')],['1 – 4',t('Скорость времени','Simulation speed')],['+ / − / 0',t('Масштаб / весь мир','Zoom / fit world')],['Tab',t('Скрыть / вернуть панели','Toggle panels')],['M',t('Следующий слой карты','Next map layer')],['A',label('analytics')],['H',label('history')],['S / L',t('Сохранить / загрузить','Save / load')],['F',t('Полный экран','Full screen')],['Esc',t('Закрыть окно / меню','Close dialog / menu')],['?',label('keys')]].map(([k,v])=>field(v,'<kbd>'+k+'</kbd>')).join('')+note(t('Тяните карту мышью, вращайте колесо для приближения. Щелчок по городу открывает его регион.','Drag to pan and scroll to zoom. Click a city to inspect its region.'))
+  let previewTimer, draft
+  function configuration(){
+    return {seed:$('seed').value.trim()||'Elysium',count:+$('countWorld').value,land:+$('land').value/100,temperature:+$('temperature').value}
+  }
+  function geography(config){
+    const key=JSON.stringify(config)
+    if(draft?.key!==key)draft={key,geo:Atlas.generate(config.seed,config.count,config.land,config.temperature)}
+    return draft.geo
+  }
+  function preview(){
+    clearTimeout(previewTimer)
+    previewTimer=setTimeout(()=>{
+      if(!$('preview')||!$('modal').open)return
+      const geo=geography(configuration())
+      Atlas.preview($('preview'),geo)
+      $('geoInfo').textContent=t('Регионы','Regions')+'  '+geo.regions.length+'    /    '+t('Средняя температура суши','Mean land temperature')+'  '+
+        fmt(geo.climate.reduce((v,k)=>v+k,0)/geo.regions.reduce((v,r)=>v+r.area,0))+' °C'
+    },140)
+  }
   function setup(){
-    return '<div class="worldArt"></div>'+field(t('Ключ мира','World seed'),'<input type="text" id="seed" maxlength="64" value="Elysium">'+btn('dice','Dices',t('Случайный ключ','Random seed')))+
+    return '<div class="worldConfig"><div class="previewPane"><canvas id="preview"></canvas><div id="geoInfo"></div>'+
+      note(t('Начальные границы в январе 2000 г. За следующие 20 лет страны развиваются самостоятельно.','Initial borders in January 2000. Nations develop independently over the next 20 years.'))+
+      '</div><div class="controlsPane">'+field(t('Ключ мира','World seed'),'<input type="text" id="seed" maxlength="64" value="Elysium">'+btn('dice','Dices',t('Случайный ключ','Random seed')))+
       range('countWorld',t('Государства','Nations'),16,8,24)+range('land',t('Доля суши','Land coverage'),48,32,60,'%')+
       range('temperature',t('Сдвиг климата','Temperature offset'),0,-5,5,' °C')+
-      roleChoice('observer')+note(t('Начало в январе 2020 г. Первые 20 лет истории рассчитываются при создании мира.','Start in January 2020 with 20 years of simulated history.'))+
-      apply('generate',t('Создать мир','Generate world'),'Orbit')
+      roleChoice('observer')+
+      apply('generate',t('Создать мир','Generate world'),'Orbit')+'</div></div>'
   }
   function settings(){
     const toggle=(key,text)=>field(text,'<input id="'+key+'" type="checkbox" '+(p[key]?'checked':'')+'>')
@@ -45,6 +66,7 @@
     const matches=c.s.events.filter(e=>(c.type==='all'||e.type===c.type)&&
       (!filter||e.a===+filter||e.b===+filter)&&(!q||(e.title[p.lang]+' '+e.detail[p.lang]).toLowerCase().includes(q)))
     $('events').innerHTML=matches.reverse().map(Dashboard.eventRow).join('')||note(t('Событий не найдено','No events found'))
+    $('events').scrollTop=0
   }
   function history(){
     return '<div class="filters">'+select('category',types,c.type)+select('who',['',...c.s.nations.map(n=>n.id)],c.countryFilter,i=>i===''?t('Все страны','All nations'):name(c.s.nations[i].name))+
@@ -88,9 +110,16 @@
   function mode(){
     return roleChoice(c.role)+'<div id="controlOf">'+field(t('Ваша страна','Your nation'),nationPicker('player',c.s.player??c.selected))+'</div>'+apply('changeRole')
   }
-  const templates={menu,create:setup,load:()=>slots(false),save:()=>slots(true),keys,settings,history,event,analytics:()=>'',mode,policy:()=>controls(false),edit:()=>controls(true)}
+  function advance(){
+    return field(t('Сколько лет пройдёт','Years to simulate'),'<input type="number" id="years" min="1" max="1000" value="10" required>')+
+      '<div class="quickYears">'+[1,10,50,100,500,1000].map(y=>'<button class="action" data-act="years:'+y+'">+'+y+'</button>').join('')+'</div>'+
+      note(t('Каждый месяц рассчитывается полностью. Остановить время можно в любой момент. Изменения останутся в текущем мире.','Every month is simulated. Stop at any time. Changes remain in your current world.'))+
+      apply('jump',label('advance'),'FastForward')
+  }
+  const templates={menu,create:setup,load:()=>slots(false),save:()=>slots(true),keys,settings,history,event,analytics:()=>'',replay:()=>'',mode,policy:()=>controls(false),edit:()=>controls(true),advance}
   function show(key,arg){
     const m=$('modal')
+    Replay.close()
     $('popup').hidden=$('hint').hidden=true
     const title=key==='event'?'history':key
     m.className=key
@@ -98,7 +127,9 @@
     if(!m.open)m.showModal()
     $('body').scrollTop=0
     if($('role'))roleInfo()
+    if(key==='create')preview()
     if(key==='analytics') Analytics.mount($('body'),c.s,p.lang,c.selected,id=>{m.close(); App.choose(id,null,true)})
+    if(key==='replay') Replay.open($('body'),arg)
     if(key==='history')historyRows()
     pact()
   }
@@ -106,5 +137,5 @@
     $('roleText').textContent=roleText()
     if($('controlOf'))$('controlOf').hidden=$('role').value!=='ruler'
   }
-  globalThis.Dialogs={show,roleInfo,pact,historyRows}
+  globalThis.Dialogs={show,roleInfo,pact,historyRows,preview,configuration,geography,clearDraft:()=>{draft=null;clearTimeout(previewTimer)}}
 })()

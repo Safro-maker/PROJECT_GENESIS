@@ -238,6 +238,7 @@
           <div class="an-dates">
             <h4>${t('Рейтинг государств', 'Nation ranking')} <span>${living.length}</span></h4>
             <select title="${chooseDate}" aria-label="${chooseDate}">${options}</select>
+            <button data-act="replay:${end}">${icon('Map',14)} ${t('Карта','Map')}</button>
             ${cutoff === now ? '' : `<button data-date="now">${present}</button>`}
           </div>
           ${compare ? `<button data-view="world">${t('Сбросить выбор', 'Clear selection')} · ${compared.length}/4</button>` :

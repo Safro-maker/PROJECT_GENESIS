@@ -22,7 +22,7 @@
     const cell=(key,ico,val,txt)=>'<button class="global '+key+'" data-act="analytics">'+icon(ico,21)+'<div><span>'+txt+'</span><b>'+val+'</b></div></button>'
     $('top').innerHTML='<button data-act="menu" id="brand"'+tip(label('menu')+' · Esc')+'>'+emblem+'<div>PROJECT<strong>GENESIS</strong></div>'+icon('ChevronDown',14)+'</button>'+
       cell('pop','Users',pop(w.pop),label('pop'))+cell('gdp','Coins',cash(w.gdp),t('Мировой ВВП','World GDP'))+cell('stability','Scale',fmt(w.stability,1),label('stability'))+
-      cell('tech','Cpu',fmt(w.tech,1),label('tech'))+'<i></i><div id="clock">'+icon('CalendarDays',17)+date(s.month,true)+'</div><div class="time">'+
+      cell('tech','Cpu',fmt(w.tech,1),label('tech'))+'<i></i><button id="clock" data-act="advance"'+tip(label('advance')+' · J')+'>'+icon('CalendarDays',17)+date(s.month,true)+icon('ChevronDown',13)+'</button><div class="time">'+
       btn('play',c.running?'Pause':'Play',(c.running?t('Пауза','Pause'):t('Пуск','Play'))+' · Space','run '+(c.running?'on':''))+
       btn('step','StepForward',t('Один месяц','One month')+' · →')+
       [1,3,12,60].map((x,i)=>'<button data-act="speed:'+x+'" class="speed '+(c.prefs.speed===x?'active':'')+'"'+tip(x+t(' мес/с',' mo/s')+' · '+(i+1))+'>'+x+'×</button>').join('')+
@@ -42,14 +42,14 @@
       '<button class="nation '+(n.id===c.selected?'current':'')+'" data-act="nation:'+n.id+'"><small>'+(i+1)+'</small>'+flag(n)+'<span>'+name(n.name)+'</span>'+(c.s.player===n.id?icon('Crown',13):'')+'<i></i><b>'+value(n,c.metric)+'</b></button>':'').join('')||'<p>'+t('Стран не найдено','No results')+'</p>'
   }
   function trend(n,key){
-    const data=c.s.history.slice(-24).map(y=>y.nations[n.id]?.[key]).filter(Number.isFinite)
-    if(c.s.month%12)data.push(n[key])
+    const history=c.s.history.slice(-24).filter(y=>y.month<c.s.month&&Number.isFinite(y.nations[n.id]?.[key]))
+    const data=history.map(y=>y.nations[n.id][key]).concat(n[key])
     const min=Math.min(...data),d=Math.max(...data)-min||1
     const path=data.map((v,i)=>(i?'L':'M')+(244*i/Math.max(1,data.length-1)).toFixed(2)+' '+(54-49*(v-min)/d).toFixed(2)).join('')
     const change=data.at(-2)?diff((n[key]/data.at(-2)-1)*100):''
-    return '<button class="trend" data-act="analytics">'+row(label(key),cash(n.gdp)+' '+change,'TrendingUp')+
+    return '<button class="trend" data-act="compare"'+tip(t('Изменение с предыдущего годового среза. Сравнить страны','Change since previous annual reading. Compare nations'))+'>'+row(label(key),cash(n.gdp)+' '+change,'TrendingUp')+
     '<svg viewBox="0 0 244 60" preserveAspectRatio="none"><defs><linearGradient id="tint" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#38D9C5" stop-opacity=".26"/><stop offset="1" stop-color="#38D9C5" stop-opacity="0"/></linearGradient></defs><path d="'+path+' L244 60 H0Z" fill="url(#tint)"/><path d="'+path+'" stroke="#38D9C5" stroke-width="1.7" fill="none"/></svg>'+
-    '<small>'+(2000+Math.floor(c.s.history.at(-data.length+(c.s.month%12?1:0))?.month/12||0))+'<i></i>'+date(c.s.month)+'</small></button>'
+    '<small>'+(2000+Math.floor((history[0]?.month??c.s.month)/12))+'<i></i>'+date(c.s.month)+'</small></button>'
   }
   function cityList(n){
     return head(label('cities'), 'Building2',String(n.territory))+c.s.regions.filter(r=>r.owner===n.id).sort((a,b)=>b.capital-a.capital||b.pop-a.pop).map(r=>
@@ -73,12 +73,21 @@
         head(t('Отрасли','Sectors'),'Factory')+row(label('industry'),cash(n.industry))+row(t('Сельское хозяйство','Agriculture'),cash(n.agriculture))+row(label('energy'),cash(n.energy))+
         head(t('Ресурсы и цены','Resources & prices'),'Pickaxe')+
         '<small>'+t('Запасы ×  ·  Мировая цена (база 100)','Endowment ×  ·  Global price (base 100)')+'</small>'+
-        ['food','ore','energy'].map(k=>row(label(k),fmt(n.resources[k],2)+'× &nbsp; '+fmt(s.prices[k],1))).join('')
+        ['food','ore','energy'].map(k=>row(label(k),fmt(n.resources[k],2)+'× &nbsp; '+fmt(s.prices[k],1))).join('')+
+        head(t('Покрытие спроса','Demand coverage'),'Scale')+
+        '<small>'+t('Выпуск → после обмена','Production → after trade')+'</small>'+
+        ['food','ore','energy'].map(k=>row(label(k),fmt(n.production[k]/n.demand[k]*100,0)+'% → '+fmt((1+n.net[k]/n.demand[k])*100,0)+'%',null,n.net[k]<0?'down':'up')).join('')+
+        head(t('Главные партнёры','Top trade partners'),'Ship')+
+        (s.links.filter(l=>(l.a===n.id||l.b===n.id)&&l.trade>0).sort((a,b)=>b.trade-a.trade).slice(0,5).map(l=>{
+          const partner=s.nations[l.a===n.id?l.b:l.a]
+          return '<button class="row city" data-act="nation:'+partner.id+'">'+flag(partner)+name(partner.name)+'<i></i><b>'+cash(l.trade)+'</b></button>'
+        }).join('')||'<small>'+t('Нет торговых связей','No trade links')+'</small>')
       case 'society':return row(label('pop'),pop(n.pop),'Users')+row(t('Рождаемость','Births'),fmt(n.births)+'‰')+
         row(t('Смертность','Deaths'),fmt(n.deaths)+'‰')+row(t('Миграция','Net migration'),signed(n.migration*1000)+t(' тыс.','k'))+row(t('Годовой доход','Annual income'),'$'+fmt(n.income,0))+
         row(t('Безработица','Unemployment'),pct(n.unemployment))+head(t('Возраст','Age structure'),'Clock3')+
         '<div class="ages">'+n.ages.map(v=>'<div style="width:'+100*v+'%"></div>').join('')+'</div>'+
         n.ages.map((v,i)=>row([t('Дети','Children'),t('Взрослые','Adults'),t('Пожилые','Seniors')][i],pct(v*100))).join('')+
+        head(t('Культуры','Cultures'),'Globe')+cultures(n)+
         head(t('Индексы','Indices'),'Scale')+bar(label('life'),n.life)+bar(t('Медицина','Health'),n.health)+bar(t('Образование','Education'),n.education)+bar(t('Неравенство','Inequality'),n.inequality,'var(--gold)')
       case 'tech':return row(label('tech'),fmt(n.tech),'Cpu')+row(t('Исследования','Research'),pct(n.research)+' '+label('gdp'))+
         row(t('Приоритет','Priority'),label(n.focus))+head(t('Направления','Research fields'),'FlaskConical')+
@@ -94,31 +103,39 @@
         trend(n,'gdp')+bar(label('stability'),n.stability)+bar(label('life'),n.life,'#78b4ed')+bar(label('tech'),n.tech,'var(--gold)')+cityList(n)
     }
   }
+  function cultures(n){
+    const counts=new Map()
+    for(const r of c.s.regions)if(r.owner===n.id){
+      const key=name(r.culture)
+      counts.set(key,(counts.get(key)||0)+r.pop)
+    }
+    return [...counts].sort((a,b)=>b[1]-a[1]).map(([k,v])=>row(k,pct(100*v/n.pop))).join('')
+  }
   function right(reset=false){
     const n=c.s.nations[c.selected],prev=$('detail')?.scrollTop||0
     const command=c.role==='god'?'edit':c.s.player===n.id?'policy':''
     $('right').innerHTML='<div class="profile">'+flag(n)+'<div><h2>'+name(n.name)+'</h2><small>'+label(n.gov)+' · '+name(n.culture)+'</small></div><i></i>'+
       btn('focus','LocateFixed',t('Показать на карте','Locate on map'))+btn('right','PanelRightClose',t('Свернуть','Collapse'))+'</div>'+
       '<nav class="tabs">'+['overview','economy','society','tech','diplomacy'].map(k=>btn('tab:'+k,icons[k],label(k),c.tab===k&&c.region==null?'active':'')).join('')+'</nav>'+
-      '<div id="detail">'+detail(n)+'</div>'+
+      '<div id="detail">'+detail(n)+action('nationalHistory','','action countryNews','History',t('Хроника страны','National history'))+'</div>'+
       (command?'<div class="command">'+action(command,command,'action primary')+'</div>':'')
     if(!reset)$('detail').scrollTop=prev
   }
   function eventRow(e){
     const n=c.s.nations[e.a]
-    return '<button data-act="event:'+e.id+'" class="news '+e.type+'"><time>'+date(e.month)+'</time>'+icon(icons[e.type],16)+'<strong>'+name(e.title)+'</strong><i></i>'+flag(n)+'<small>'+name(n.name)+'</small>'+icon('ChevronRight',14)+'</button>'
+    return '<button data-act="event:'+e.id+'" class="news '+e.type+'"><time>'+date(e.month)+'</time>'+icon(icons[e.type],16)+'<strong>'+name(e.title)+'</strong><span>'+name(e.detail)+'</span><i></i>'+flag(n)+'<small>'+name(n.name)+'</small>'+icon('ChevronRight',14)+'</button>'
   }
   function feed(){
     const events=c.s.events.filter(e=>c.type==='all'||e.type===c.type)
     $('feed').innerHTML='<div class="feedHead">'+icon('Radio',18)+label('history')+
-      '<button data-act="type">'+label(c.type)+icon('ChevronDown',14)+'</button><i></i><button data-act="history">'+t('Вся история','Full history')+icon('ArrowUpRight',15)+'</button>'+
+      '<button data-act="type">'+label(c.type)+icon('ChevronDown',14)+'</button><i></i><button data-act="replay">'+icon('Map',15)+label('replay')+'</button><button data-act="worldHistory">'+t('Вся история','Full history')+icon('ArrowUpRight',15)+'</button>'+
       btn('bottom','PanelBottomClose',t('Свернуть','Collapse'))+'</div><div id="latest">'+(events.slice(-4).reverse().map(eventRow).join('')||'<p>'+t('Нет событий в этой категории','No matching events')+'</p>')+'</div>'
   }
   function legend(){
     let colors=['#30466b','#32a79b','#e8c575'],tags=[t('Низк.','Low'),' ',t('Выс.','High')]
     switch(c.mode){
       case 'political':case 'geographic':return ''
-      case 'climate':colors=['#9bc0de','#5d945f','#db8d51'];tags=['−15 °C','','+30 °C'];break
+      case 'climate':colors=['#9bc0de','#5d945f','#db8d51'];tags=['−12 °C','','+30 °C'];break
       case 'resources':colors=['#94b854','#db9962','#76bce5'];tags=['food','ore','energy'].map(label);break
       case 'diplomacy':colors=['#d45e58','#64788c','#35cbb2'];tags=['−100','0','+100']
     }
