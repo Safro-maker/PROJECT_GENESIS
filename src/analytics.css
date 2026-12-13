@@ -1,0 +1,243 @@
+.an-root {
+  --aqua: var(--accent, #38d9c5);
+  --subtle: #93a6bc;
+  --line: #243247;
+  --numbers: var(--mono, Consolas, monospace);
+  display: flex;
+  flex-direction: column;
+  max-height: 75vh;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: #e8eef7;
+  background: #0d1420;
+  container-type: inline-size;
+}
+.an-root * {box-sizing: border-box}
+.an-root button {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  padding: 0;
+  transition: color .12s, background-color .12s;
+}
+.an-root button:focus-visible, .an-root .an-plot:focus-visible {outline: 1px solid var(--aqua); outline-offset: 2px}
+.an-root button:enabled:hover {color: #fff}
+.an-root button svg {flex: none}
+.an-root h4 {
+  margin: 0;
+  color: #bac9dc;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+}
+.an-overview {
+  flex: none;
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  border-bottom: 1px solid var(--line);
+}
+.an-overview nav {
+  display: grid;
+  grid-template-rows: 28px repeat(8, minmax(30px, 1fr));
+  gap: 2px;
+  padding: 14px 12px;
+  border-right: 1px solid var(--line);
+  color: #a7b7cb;
+  background: #101926;
+}
+.an-overview h4 {padding: 3px 11px; color: var(--subtle)}
+.an-overview nav button {padding: 0 11px; gap: 12px; font-size: 13px}
+.an-overview nav button svg {opacity: .8}
+.an-overview nav button:hover, .an-period button:hover {background: #1b2a3d}
+.an-overview nav button[aria-pressed=true],
+.an-overview nav button[aria-pressed=true]:hover {
+  background: #143036;
+  color: var(--aqua);
+}
+.an-overview nav button[aria-pressed=true] svg {opacity: 1}
+.an-main {display: flex; flex-direction: column; padding: 16px 21px 38px; min-width: 0}
+.an-bar, .an-heading, .an-legend {display: flex; align-items: center; justify-content: space-between; gap: 10px}
+.an-view, .an-period {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--subtle);
+}
+.an-view {border: 1px solid var(--line); padding: 3px; border-radius: 6px; background: #080f19}
+.an-view button, .an-period button {height: 26px; padding: 0 10px}
+.an-period button {padding: 0 8px}
+.an-view button[aria-pressed=true] {background: #233248; color: #e8eef7; box-shadow: 0 1px 3px #01060e80}
+.an-view button[aria-pressed=true] svg {color: var(--aqua)}
+.an-period button[aria-pressed=true] {color: var(--aqua); background: #123036}
+.an-legend {margin: 13px 0 19px; min-height: 36px}
+.an-legend small, .an-series small {font-size: 12px; color: var(--subtle)}
+.an-series {display: flex; gap: 10px; align-items: baseline; font-family: var(--numbers); min-width: 0}
+.an-series strong {font-weight: 500; font-size: 25px; letter-spacing: -.5px}
+.an-series > span:first-child {display: none}
+.an-series small {font-family: "Segoe UI", sans-serif; margin-left: -5px}
+.an-series > span {font-size: 13px; font-weight: 500}
+.an-legend.an-many {justify-content: flex-start; gap: clamp(12px, 2.4cqw, 30px)}
+.an-many > small {margin-left: auto; white-space: nowrap}
+.an-many .an-series {display: block}
+.an-many .an-series > span:first-child {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 12px "Segoe UI", sans-serif;
+  color: #c6d5e8;
+}
+.an-many .an-series strong {display: block; font-size: 14px; letter-spacing: 0; margin: 3px 0 0 14px}
+.an-up {color: #4ade80}
+.an-down {color: #f27b75}
+.an-root i {display: inline-block; width: 7px; height: 7px; border-radius: 50%; flex: none}
+.an-many i {margin-right: 7px; vertical-align: 1px}
+.an-plot {
+  position: relative;
+  flex: 1;
+  min-height: clamp(140px, 22vh, 286px);
+  margin: 0 19px 0 74px;
+  cursor: crosshair;
+  touch-action: pan-y;
+  color: var(--subtle);
+  font: 11px var(--numbers);
+}
+.an-plot > svg {position: absolute; width: 100%; height: 100%; left: 0; top: 0; overflow: visible}
+.an-grid {position: absolute; width: 100%; height: 0; border-top: 1px dashed #263549}
+.an-grid span {position: absolute; right: calc(100% + 13px); transform: translateY(-50%); white-space: nowrap}
+.an-plot > small {
+  position: absolute;
+  top: calc(100% + 11px);
+  transform: translateX(-50%);
+  font: inherit;
+  white-space: nowrap;
+}
+.an-plot > i, .an-cursor > i {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 2px #0d1420;
+}
+.an-cursor {position: absolute; inset-block: 0; border-left: 1px dashed #96afc5; pointer-events: none; z-index: 1}
+.an-cursor > i {width: 9px; height: 9px}
+.an-tip {
+  position: absolute;
+  top: 40%;
+  transform: translateY(-40%);
+  left: 11px;
+  padding: 10px 12px;
+  border-radius: 5px;
+  border: 1px solid #36485e;
+  white-space: nowrap;
+  background: #111d2df7;
+  box-shadow: 0 6px 25px #0005;
+  color: #e8eef7;
+  font: 12px "Segoe UI", sans-serif;
+}
+.an-flip .an-tip {left: auto; right: 11px}
+.an-tip b {font-weight: 500; color: #a9bad0}
+.an-tip div {display: flex; align-items: center; gap: 7px; margin-top: 6px}
+.an-tip span {font-family: var(--numbers); margin-left: auto; padding-left: 10px}
+.an-heading {flex: none; padding: 10px 22px; background: #111927}
+.an-heading h4 span {letter-spacing: 0; margin-left: 6px; font-family: var(--numbers); color: var(--subtle)}
+.an-heading > span {display: inline-flex; align-items: center; gap: 6px; color: var(--subtle); font-size: 12px}
+.an-heading button {font-size: 12px; color: var(--aqua)}
+.an-dates {display: flex; align-items: center; flex-wrap: wrap; gap: 14px}
+.an-dates select {
+  appearance: auto;
+  cursor: pointer;
+  line-height: normal;
+  font: 12px "Segoe UI", sans-serif;
+  color: #bfd0e4;
+  border: 1px solid #2c3e55;
+  border-radius: 4px;
+  background: #0c1522;
+  height: 25px;
+  width: auto;
+  padding: 0 5px;
+}
+.an-dates select:hover, .an-dates select:focus-visible {border-color: var(--aqua); color: #e8eef7}
+.an-table {overflow: auto; min-height: 155px; max-height: 37vh; scrollbar-color: #31455b transparent; scrollbar-width: thin}
+.an-table table {width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 13px}
+.an-table th, .an-table td {text-align: right; white-space: nowrap; padding: 0 12px; height: 37px; border-bottom: 1px solid #1d2b3d}
+.an-table th {
+  position: sticky;
+  top: 0;
+  height: 32px;
+  font-size: 11px;
+  z-index: 1;
+  background: #0c1522;
+  color: var(--subtle);
+  font-weight: 500;
+}
+.an-table th button {height: 30px; gap: 4px}
+.an-table th button svg {color: var(--aqua)}
+.an-table th[aria-sort=ascending] button, .an-table th[aria-sort=descending] button {color: #cee3ef}
+.an-table td {font-family: var(--numbers)}
+.an-table tr:last-child td {border-bottom: 0}
+.an-table tbody tr {cursor: pointer}
+.an-table tbody tr:hover {background: #172436}
+.an-table th:nth-child(1), .an-table td:nth-child(1) {padding: 0 0 0 17px; width: 46px; text-align: left}
+.an-table th:nth-child(2), .an-table td:nth-child(2) {color: #8599b3; width: 40px; padding: 0 6px; text-align: center}
+.an-table th:nth-child(3), .an-table td:nth-child(3) {text-align: left}
+.an-table th:nth-child(4), .an-table td:nth-child(4) {width: 20%; text-align: center}
+.an-table th:nth-child(5) {width: 21%}
+.an-table th:nth-child(6), .an-table td:nth-child(6) {width: 20%; padding-right: 22px}
+.an-table td:nth-child(4) svg {color: var(--series); width: min(94%, 125px); height: 21px; vertical-align: middle; overflow: visible}
+.an-table .an-country {display: inline-flex; align-items: center; font: 13px "Segoe UI", sans-serif; max-width: 100%; gap: 10px}
+.an-table span.an-country {color: var(--subtle)}
+.an-table .an-country span {overflow: hidden; text-overflow: ellipsis}
+.an-country > svg:last-child {opacity: 0; color: var(--aqua)}
+.an-table tr:hover .an-country > svg:last-child, .an-table .an-country:focus-visible > svg:last-child {opacity: 1}
+.an-table .flag {height: 16px; width: 24px; border-radius: 2px}
+.an-table .an-add {
+  width: 22px;
+  height: 22px;
+  color: #97a8be;
+  border: 1px solid #354760;
+  justify-content: center;
+  vertical-align: middle;
+}
+.an-table .an-add:disabled {opacity: .4; cursor: default}
+.an-table .an-add:enabled:hover {border-color: var(--aqua); color: var(--aqua)}
+.an-table .an-add[aria-pressed=true] {color: #0b111c; border-color: var(--series); background: var(--series)}
+.an-table .an-add[aria-pressed=true]:hover {color: #09111a; filter: brightness(1.15)}
+
+@container (max-width: 850px) {
+  .an-overview {grid-template-columns: 165px minmax(0, 1fr)}
+  .an-overview nav {padding-inline: 8px}
+  .an-overview nav button {gap: 8px; padding-inline: 8px; font-size: 12px}
+  .an-main {padding-inline: 15px}
+  .an-period button, .an-view button {padding: 0 6px}
+  .an-view button svg {display: none}
+  .an-table td, .an-table th {padding: 0 6px}
+  .an-table th:nth-child(4), .an-table td:nth-child(4) {width: 17%}
+  .an-table th:nth-child(6), .an-table td:nth-child(6) {padding-right: 12px}
+  .an-heading {padding-inline: 15px}
+  .an-heading > span {display: none}
+  .an-many .an-series strong {font-size: 12px; margin-left: 0}
+}
+@container (max-width: 690px) {
+  .an-overview {display: block}
+  .an-overview nav {display: flex; overflow: auto; padding: 8px; border: 0}
+  .an-overview nav button {height: 29px}
+  .an-overview h4, .an-table th:nth-child(4), .an-table td:nth-child(4), .an-heading > span {display: none}
+  .an-table th:nth-child(5), .an-table th:nth-child(6) {width: 25%}
+  .an-bar {flex-wrap: wrap}
+  .an-main {padding-top: 8px}
+  .an-plot {margin-left: 62px}
+  .an-table table {min-width: 530px}
+  .an-legend {flex-wrap: wrap}
+  .an-legend.an-many {gap: 10px}
+  .an-many > small {display: none}
+}

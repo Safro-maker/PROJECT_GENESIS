@@ -1,0 +1,110 @@
+(() => {
+  'use strict'
+  const {ctx:c,$,t,esc,name,icon,flag,fmt,date,label,icons,types,roles,btn,action,options}=UI
+  const p=c.prefs
+  const apply=(act='apply',txt=t('Применить','Apply'),ico='Check')=>'<div class="buttons">'+action(act,'','action primary',ico,txt)+'</div>'
+  const field=(title,html)=>'<label class="field"><span>'+title+'</span>'+html+'</label>'
+  const select=(key,items,val,get)=>'<select id="'+key+'">'+options(items,val,get)+'</select>'
+  const range=(key,title,val,min,max,unit='')=>field(title,'<input id="'+key+'" type="range" min="'+min+'" max="'+max+'" value="'+val+'"><output data-unit="'+unit+'">'+val+unit+'</output>')
+  const note=text=>'<p class="note">'+text+'</p>'
+  const nationPicker=(key,id,except,dead=false)=>select(key,c.s.nations.filter(n=>(dead||n.alive)&&n.id!==except).map(n=>n.id),id,k=>name(c.s.nations[k].name))
+  const roleText=()=>[t('Все решения принимают сами страны. Наблюдайте за развитием мира.','Nations govern themselves. Watch the world evolve.'),t('Выберите любую страну, чтобы изменить её экономику, ресурсы, климат и общество.','Select any nation to edit its economy, resources, climate and society.'),t('Задайте бюджет, приоритет науки и дипломатический курс одной страны.','Set fiscal policy, research goals and diplomacy for a single nation.')][roles.indexOf($('role').value)]
+  const roleChoice=role=>field(label('mode'),select('role',roles,role))+'<p class="note" id="roleText"></p>'
+  const keys=()=>[['Space',t('Пуск / пауза','Play / pause')],['→',t('Следующий месяц','Next month')],['1 – 4',t('Скорость времени','Simulation speed')],['+ / − / 0',t('Масштаб / весь мир','Zoom / fit world')],['Tab',t('Скрыть / вернуть панели','Toggle panels')],['M',t('Следующий слой карты','Next map layer')],['A',label('analytics')],['H',label('history')],['S / L',t('Сохранить / загрузить','Save / load')],['F',t('Полный экран','Full screen')],['Esc',t('Закрыть окно / меню','Close dialog / menu')],['?',label('keys')]].map(([k,v])=>field(v,'<kbd>'+k+'</kbd>')).join('')+note(t('Тяните карту мышью, вращайте колесо для приближения. Щелчок по городу открывает его регион.','Drag to pan and scroll to zoom. Click a city to inspect its region.'))
+  function setup(){
+    return '<div class="worldArt"></div>'+field(t('Ключ мира','World seed'),'<input type="text" id="seed" maxlength="64" value="Elysium">'+btn('dice','Dices',t('Случайный ключ','Random seed')))+
+      range('countWorld',t('Государства','Nations'),16,8,24)+range('land',t('Доля суши','Land coverage'),48,32,60,'%')+
+      range('temperature',t('Сдвиг климата','Temperature offset'),0,-5,5,' °C')+
+      roleChoice('observer')+note(t('Начало в январе 2020 г. Первые 20 лет истории рассчитываются при создании мира.','Start in January 2020 with 20 years of simulated history.'))+
+      apply('generate',t('Создать мир','Generate world'),'Orbit')
+  }
+  function settings(){
+    const toggle=(key,text)=>field(text,'<input id="'+key+'" type="checkbox" '+(p[key]?'checked':'')+'>')
+    return field(t('Язык','Language'),select('lang',[0,1],p.lang,i=>['Русский','English'][i]))+
+      field(t('Детализация карты','Map detail'),select('quality',[1,2],p.quality,i=>i===1?t('Стандартная','Standard'):t('Высокая','High')))+
+      toggle('labels',t('Названия на карте','Map labels'))+toggle('routes',t('Маршруты','Routes'))+toggle('motion',t('Анимация','Motion'))+
+      toggle('sound',t('Звуковая атмосфера','Ambient audio'))+
+      field(t('Автосохранение','Autosave'),select('autosave',[0,6,12,60],p.autosave,i=>i?i+t(' мес.',' months'):t('Выкл.','Off')))+
+      toggle('stopWar',t('Пауза при начале конфликта','Pause on conflict'))+
+      '<div class="buttons">'+action('keys')+action('preferences','','action primary','Check',t('Применить','Apply'))+'</div>'
+  }
+  function slots(save){
+    const rows=save?['1','2','3']:c.slots.map(v=>v.slot)
+    return rows.map(k=>{
+      const slot=c.slots.find(v=>v.slot===k)
+      const title=k==='auto'?t('Авто','Auto'):t('Слот ','Slot ')+k
+      return '<div class="slot"><button data-act="'+(save?'write':'read')+':'+k+'">'+icon(k==='auto'?'RefreshCw':'HardDrive',22)+'<div>'+title+
+        (slot?' · '+esc(slot.seed)+'<small>'+date(slot.month,true)+' &nbsp; / &nbsp; '+new Date(slot.time).toLocaleString(t('ru','en-GB'))+'</small>':'<small>'+t('Свободно','Empty')+'</small>')+
+        '</div><i></i>'+icon(save?'Save':'ChevronRight',18)+'</button>'+(!save?btn('delete:'+k,'Trash2',t('Удалить','Delete')):'')+'</div>'
+    }).join('')+(rows.length?'':note(t('Здесь появятся сохранённые миры. Можно загрузить мир из файла.','No saved worlds yet. You can import one from a file.')))+
+      (save?action('export','','action','Download',t('Скачать файл мира','Export world file')):action('import','','action','Upload',t('Загрузить из файла','Import world file')))+
+      note(t('Слоты хранятся в этом браузере. Для переноса используйте файл мира.','Slots are stored in this browser. Use a world file to transfer saves.'))
+  }
+  function historyRows(){
+    const filter=$('who').value, q=$('query').value.toLowerCase().trim()
+    const matches=c.s.events.filter(e=>(c.type==='all'||e.type===c.type)&&
+      (!filter||e.a===+filter||e.b===+filter)&&(!q||(e.title[p.lang]+' '+e.detail[p.lang]).toLowerCase().includes(q)))
+    $('events').innerHTML=matches.reverse().map(Dashboard.eventRow).join('')||note(t('Событий не найдено','No events found'))
+  }
+  function history(){
+    return '<div class="filters">'+select('category',types,c.type)+select('who',['',...c.s.nations.map(n=>n.id)],c.countryFilter,i=>i===''?t('Все страны','All nations'):name(c.s.nations[i].name))+
+      '<input id="query" type="search" maxlength="60" placeholder="'+t('Найти событие','Find an event')+'" value="'+esc(c.query)+'"></div><div id="events"></div>'
+  }
+  function event(id){
+    const s=c.s,e=s.events.find(e=>e.id===id)
+    const cause=s.events.find(x=>x.id===e.cause)
+    const follow=s.events.filter(x=>x.cause===e.id)
+    const chain=(txt,items)=>items.length?'<h4>'+txt+'</h4>'+items.map(Dashboard.eventRow).join(''):''
+    return '<small>'+date(e.month,true)+' &nbsp; / &nbsp; '+label(e.type)+'</small><h2>'+name(e.title)+'</h2><p>'+name(e.detail)+'</p><div class="participants">'+
+      [e.a,e.b].filter(i=>i!=null).map(i=>s.nations[i].alive?'<button class="action" data-act="locate:'+i+'">'+flag(s.nations[i])+name(s.nations[i].name)+icon('ArrowUpRight',15)+'</button>':'').join('')+'</div>'+
+      chain(t('Предыстория','Preceded by'),cause?[cause]:[])+chain(t('Что было дальше','What followed'),follow)+
+      '<div class="buttons">'+action('history','history')+'</div>'
+  }
+  const names={taxes:['Налоги, %','Taxes, %'],research:['Наука, % ВВП','Research, % GDP'],welfare:['Соцрасходы, % ВВП','Welfare, % GDP'],temperature:['Изменение, °C','Change, °C'],debt:['Долг, млрд $','Debt, $B'],gdp:['ВВП, млрд $','GDP, $B'],pop:['Население, млн','Population, M']}
+  function controls(god){
+    const n=c.s.nations[c.selected]
+    const input=(key,lo,hi,val=n[key])=>{
+      const start=Math.min(hi,Math.max(lo,Math.round(val*100)/100))
+      return field(name(names[key])||label(key),'<input type="number" step="any" min="'+lo+'" max="'+hi+'" data-key="'+key+'" value="'+start+'" required>')
+    }
+    const fields=(key,items,val)=>select(key,items,val).replace('<select','<select data-key="'+key+'"')
+    return '<h2>'+flag(n)+name(n.name)+'</h2><form id="policyForm"><div class="edits">'+input('taxes',10,48)+input('research',1,10)+input('welfare',5,28)+
+      field(t('Приоритет','Priority'),fields('focus',Engine.fields,n.focus))+
+      (god?field(t('Правление','Government'),fields('gov',Engine.govs,n.gov))+input('stability',0,100)+input('pop',.1,100000)+input('tech',0,100)+input('gdp',.1,1e7)+input('debt',0,1e7)+
+        ['ore','food','energy'].map(k=>input(k,.1,3,n.resources[k])).join('')+input('temperature',-10,10,0):'')+'</div></form>'+
+      (god?note(t('Температура меняется относительно текущей. Новая обеспеченность ресурсом задаётся для всех регионов страны.','Temperature is a relative change. A new resource multiplier applies to all regions.')):'')+
+      (c.s.nations.some(m=>m.alive&&m.id!==n.id)?'<h4>'+label('diplomacy')+'</h4><div class="filters">'+nationPicker('partner',null,n.id)+'<div id="pact"></div></div>':'')+apply('enact')
+  }
+  function pact(){
+    if(!$('partner'))return
+    const a=c.selected,b=+$('partner').value
+    const link=c.s.links.find(l=>l.a===a&&l.b===b||l.a===b&&l.b===a)
+    $('pact').innerHTML=select('status',['peace','trade','alliance','sanction','dispute','war'],link.status)
+  }
+  function menu(){
+    return '<div class="menuList">'+['resume','save','load','create','mode','analytics','settings','keys'].map(k=>action(k)).join('')+
+      action('landing','','action','House',t('Главное меню','Main menu'))+'</div>'+note(t('Ключ мира','World seed')+' · '+esc(c.s.seed))
+  }
+  function mode(){
+    return roleChoice(c.role)+'<div id="controlOf">'+field(t('Ваша страна','Your nation'),nationPicker('player',c.s.player??c.selected))+'</div>'+apply('changeRole')
+  }
+  const templates={menu,create:setup,load:()=>slots(false),save:()=>slots(true),keys,settings,history,event,analytics:()=>'',mode,policy:()=>controls(false),edit:()=>controls(true)}
+  function show(key,arg){
+    const m=$('modal')
+    $('popup').hidden=$('hint').hidden=true
+    const title=key==='event'?'history':key
+    m.className=key
+    m.innerHTML='<header>'+icon(icons[title],21)+'<h3>'+label(title)+'</h3><i></i>'+btn('close','X',t('Закрыть','Close')+' · Esc')+'</header><section id="body">'+templates[key](arg)+'</section>'
+    if(!m.open)m.showModal()
+    $('body').scrollTop=0
+    if($('role'))roleInfo()
+    if(key==='analytics') Analytics.mount($('body'),c.s,p.lang,c.selected,id=>{m.close(); App.choose(id,null,true)})
+    if(key==='history')historyRows()
+    pact()
+  }
+  function roleInfo(){
+    $('roleText').textContent=roleText()
+    if($('controlOf'))$('controlOf').hidden=$('role').value!=='ruler'
+  }
+  globalThis.Dialogs={show,roleInfo,pact,historyRows}
+})()

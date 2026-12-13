@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080D16">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; img-src 'self' file: data:; style-src 'self' 'unsafe-inline' file:; script-src 'self' file:; connect-src 'none'; object-src 'none'; base-uri 'none'">
+<title>PROJECT GENESIS</title>
+<link rel="icon" href="assets/emblem.svg">
+<link rel="stylesheet" href="src/style.css">
+<link rel="stylesheet" href="src/analytics.css">
+</head>
+<body>
+<main id="intro"><div class="dawn"></div><div id="landing"></div></main>
+<main id="game" hidden>
+<header id="top"></header>
+<section id="workspace">
+<aside id="left"><div id="ranking"></div><div id="countries"></div><div id="leftFoot"></div></aside>
+<div id="stage"><canvas id="atlas"></canvas><div id="mapUI"></div></div>
+<aside id="right"></aside>
+</section>
+<footer id="feed"></footer>
+</main>
+<dialog id="modal"></dialog>
+<div id="popup" hidden></div>
+<div id="hint" role="tooltip" hidden></div>
+<div id="toast" role="status" hidden></div>
+<div id="busy" hidden><img src="assets/emblem.svg" width="70" alt=""><span></span></div>
+<input id="import" type="file" accept=".json,application/json" hidden>
+<noscript>Включите JavaScript для запуска симуляции.</noscript>
+<script src="assets/icons.js"></script>
+<script src="src/archive.js"></script>
+<script src="src/atlas.js"></script>
+<script src="src/engine.js"></script>
+<script src="src/ui.js"></script>
+<script src="src/analytics.js"></script>
+<script src="src/dashboard.js"></script>
+<script src="src/dialogs.js"></script>
+<script src="src/app.js"></script>
+</body></html>
