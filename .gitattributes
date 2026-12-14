@@ -1,0 +1,2 @@
+# Preserve byte-for-byte output of the offline build across operating systems.
+"dist/PROJECT GENESIS.html" -text -diff

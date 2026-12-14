@@ -10,7 +10,7 @@
   const nationPicker=(key,id,except,dead=false)=>select(key,c.s.nations.filter(n=>(dead||n.alive)&&n.id!==except).map(n=>n.id),id,k=>name(c.s.nations[k].name))
   const roleText=()=>[t('Все решения принимают сами страны. Наблюдайте за развитием мира.','Nations govern themselves. Watch the world evolve.'),t('Выберите любую страну, чтобы изменить её экономику, ресурсы, климат и общество.','Select any nation to edit its economy, resources, climate and society.'),t('Задайте бюджет, приоритет науки и дипломатический курс одной страны.','Set fiscal policy, research goals and diplomacy for a single nation.')][roles.indexOf($('role').value)]
   const roleChoice=role=>field(label('mode'),select('role',roles,role))+'<p class="note" id="roleText"></p>'
-  const keys=()=>[['Space',t('Пуск / пауза','Play / pause')],['→',t('Следующий месяц','Next month')],['J',label('advance')],['B',label('markets')],['Shift + ↑↓←→',t('Перемещение карты','Pan map')],['F6',t('Навигация клавишей Tab','Toggle tab navigation')],['1 – 4',t('Скорость времени','Simulation speed')],['+ / − / 0',t('Масштаб / весь мир','Zoom / fit world')],['Tab',t('Скрыть / вернуть панели','Toggle panels')],['M',t('Следующий слой карты','Next map layer')],['A',label('analytics')],['H',label('history')],['S / L',t('Сохранить / загрузить','Save / load')],['F',t('Полный экран','Full screen')],['Esc',t('Закрыть окно / меню','Close dialog / menu')],['?',label('keys')]].map(([k,v])=>field(v,'<kbd>'+k+'</kbd>')).join('')+note(t('Тяните карту мышью, вращайте колесо для приближения. Щелчок по городу открывает его регион.','Drag to pan and scroll to zoom. Click a city to inspect its region.'))
+  const keys=()=>[['Space',t('Пуск / пауза','Play / pause')],['→',t('Следующий месяц','Next month')],['J',label('advance')],['B',label('markets')],['Y',label('futures')],['Shift + ↑↓←→',t('Перемещение карты','Pan map')],['F6',t('Навигация клавишей Tab','Toggle tab navigation')],['1 – 4',t('Скорость времени','Simulation speed')],['+ / − / 0',t('Масштаб / весь мир','Zoom / fit world')],['Tab',t('Скрыть / вернуть панели','Toggle panels')],['M',t('Следующий слой карты','Next map layer')],['A',label('analytics')],['H',label('history')],['S / L',t('Сохранить / загрузить','Save / load')],['F',t('Полный экран','Full screen')],['Esc',t('Закрыть окно / меню','Close dialog / menu')],['?',label('keys')]].map(([k,v])=>field(v,'<kbd>'+k+'</kbd>')).join('')+note(t('Тяните карту мышью, вращайте колесо для приближения. Щелчок по городу открывает его регион.','Drag to pan and scroll to zoom. Click a city to inspect its region.'))
   let previewTimer, draft
   function configuration(){
     return {seed:$('seed').value.trim()||'Elysium',count:+$('countWorld').value,land:+$('land').value/100,temperature:+$('temperature').value}
@@ -123,7 +123,7 @@
       note(t('Каждый месяц рассчитывается полностью. Остановить время можно в любой момент. Изменения останутся в текущем мире.','Every month is simulated. Stop at any time. Changes remain in your current world.'))+
       apply('jump',label('advance'),'FastForward')
   }
-  const templates={menu,create:setup,load:()=>slots(false),save:()=>slots(true),keys,settings,history,event,analytics:()=>'',markets:()=>'',replay:()=>'',mode,policy:()=>controls(false),edit:()=>controls(true),advance}
+  const templates={menu,create:setup,load:()=>slots(false),save:()=>slots(true),keys,settings,history,event,analytics:()=>'',markets:()=>'',futures:()=>'',replay:()=>'',mode,policy:()=>controls(false),edit:()=>controls(true),advance}
   function show(key,arg){
     const m=$('modal')
     Replay.close()
@@ -137,6 +137,7 @@
     if(key==='create')preview()
     if(key==='analytics') Analytics.mount($('body'),c.s,p.lang,c.selected,id=>{m.close(); App.choose(id,null,true)})
     if(key==='markets') Markets.mount($('body'),c.s,p.lang,c.selected,id=>{m.close(); App.choose(id,null,true)})
+    if(key==='futures') Scenarios.mount($('body'),c.s,c.selected,App.acceptPolicy)
     if(key==='replay') Replay.open($('body'),arg)
     if(key==='history')historyRows()
     pact()

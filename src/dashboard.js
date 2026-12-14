@@ -15,7 +15,7 @@
     $('landing').innerHTML='<div class="corner"><button data-act="lang">'+icon('Globe',16)+t('RU','EN')+'</button>'+sound()+full()+'</div>'+
       '<div class="titleBlock"><div class="project"><span></span>PROJECT<span></span></div><h1 aria-label="PROJECT GENESIS">'+logo+'</h1><div class="strap">'+t('Симулятор автономной цивилизации','Autonomous civilization simulator')+'</div>'+
       '<nav>'+(resume?item('resume','resume',true):'')+item('create','create',!resume)+item('load')+item('settings')+'</nav></div>'+
-      '<div class="version">'+emblem+'<span>GENESIS &nbsp; / &nbsp; V 1.0.0</span></div>'
+      '<div class="version">'+emblem+'<span>GENESIS &nbsp; / &nbsp; V 1.1.0</span></div>'
   }
   function top(){
     const s=c.s,w=Engine.stats(s).world
@@ -172,7 +172,7 @@
       btn('focus','LocateFixed',t('Показать на карте','Locate on map'))+btn('right','PanelRightClose',t('Свернуть','Collapse'))+'</div>'+
       '<nav class="tabs">'+['overview','economy','society','tech','transport','diplomacy'].map(k=>btn('tab:'+k,icons[k],label(k),c.tab===k&&c.region==null?'active':'')).join('')+'</nav>'+
       '<div id="detail">'+detail(n)+action('nationalHistory','','action countryNews','History',t('Хроника страны','National history'))+'</div>'+
-      (command?'<div class="command">'+action(command,command,'action primary')+'</div>':'')
+      '<div class="command">'+(command?action(command,command,'action primary')+btn('futures','GitBranch',label('futures')+' · Y'):action('futures'))+'</div>'
     if(!reset)$('detail').scrollTop=prev
   }
   function eventRow(e){

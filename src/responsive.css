@@ -15,6 +15,10 @@ button {touch-action: manipulation; -webkit-tap-highlight-color: transparent}
   .row.relation small {max-width: 35%}
 }
 
+@media (min-width: 971px) and (max-width: 1160px) {
+  .panelHead {font-size: 15px; gap: 7px; padding-right: 7px}
+}
+
 @media (max-width: 970px) {
   /* Drawers occupy space instead of covering the selected region. */
   #left, #right {position: static; flex: none; box-shadow: none}

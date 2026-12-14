@@ -1,0 +1,116 @@
+.command{display:flex;gap:8px;flex:none}
+.command .action{min-width:0;padding:9px 5px}
+.command .ib{width:40px;height:40px}
+.command [data-act=futures]{color:var(--accent);border:1px solid #265154;background:#10292f}
+.command [data-act=futures]:hover{background:#173f45}
+dialog.futures{width:min(1060px,96vw)}
+.futures #body{padding:0}
+.futures header>.icon,.fu-new,.fu-head .icon{color:var(--accent)}
+.fu-top,.fu-footer,.fu-head,.fu-title,.fu-range>span,.fu-tip div{display:flex;align-items:center;gap:10px}
+.fu-top{border-bottom:1px solid var(--line);padding:11px 24px;gap:14px}
+.fu-top strong{font-size:17px;font-weight:600}
+.fu-top .flag{width:34px}
+.fu-top span{font:13px var(--mono);color:#acbbce}
+.fu-years{display:flex;padding:3px;background:#090f1a;border:1px solid var(--line);border-radius:5px}
+.fu-years button,.fu-presets button{border-radius:3px;justify-content:center;padding:6px 13px;color:#b5c3d6;font-size:13px}
+.fu-years button[aria-pressed=true],.fu-presets button[aria-pressed=true]{color:var(--accent);background:#173738;box-shadow:inset 0 0 0 1px #32615e}
+.fu-columns{display:grid;grid-template-columns:30% minmax(0,1fr)}
+.fu-editor{padding:16px 23px 20px;min-width:0;border-right:1px solid var(--line)}
+.fu-head{font-size:16px;font-weight:600}
+.fu-presets{display:grid;grid-template-columns:1fr 1.22fr;gap:6px;margin:12px 0 20px}
+.fu-presets button{box-shadow:inset 0 0 0 1px #31435b;padding:7px 3px;white-space:normal;line-height:1.28}
+.fu-group{font-size:12px;color:var(--muted);margin:8px 0 16px}
+.fu-range{display:block;font-size:13px;margin:0 0 14px}
+.fu-range>span{gap:6px}
+.fu-range b{color:var(--muted)}
+.fu-range output.changed{color:var(--accent)}
+.fu-range input[type=range]{width:100%;margin-top:7px;height:17px;display:block}
+.fu-focus{font-size:13px;display:block}
+.fu-focus select{display:block;width:100%;margin-top:7px;font-size:14px}
+.fu-results{position:relative;min-width:0;background:#0d1522;padding:19px 24px 15px}
+.fu-data{min-height:470px}
+.fu-status:not(:empty){position:absolute;inset:0;display:grid;place-items:center;z-index:2;background:#09121cbf;color:var(--accent)}
+.fu-title{font-size:16px}
+.fu-title b{color:#bdcbdd;font-size:14px}
+.fu-title>span{font:600 19px var(--mono)}
+.fu-plot{height:clamp(142px,20vh,204px);margin:8px 0;cursor:crosshair;position:relative;outline-color:var(--accent);touch-action:pan-y}
+.fu-plot text{fill:var(--muted);font:12px var(--mono)}
+.fu-tip{position:absolute;z-index:1;top:3px;pointer-events:none;background:#09111bf5;border-radius:5px;padding:11px 14px;border:1px solid #40526b;width:min(254px,100%);box-shadow:0 8px 26px #0006;font-size:13px}
+.fu-tip div{margin-top:6px}
+#body .fu-tip small{display:block;line-height:1.3;margin:3px 0}
+.fu-old{color:var(--gold)}
+.fu-events{display:flex;gap:18px;padding:3px 0 11px;font-size:12px}
+.fu-events span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fu-events span:before,.fu-report div span:is(.fu-old,.fu-new):before{content:'';display:inline-block;width:7px;height:7px;margin:0 6px 1px 0;border-radius:50%;background:currentColor}
+.fu-report{margin:0 -8px}
+.fu-row{width:100%;padding:0 8px;display:grid;grid-template-columns:1.25fr 1fr 1fr .85fr;align-items:center;text-align:right;gap:4px;line-height:1.2;font-size:13px;height:32px;border-top:1px solid #202f43}
+.fu-row>:first-child{text-align:left}
+div.fu-row{color:var(--muted);font-size:12px}
+button.fu-row:hover{background:#182538}
+button.fu-row[aria-pressed=true]{background:#142d35;box-shadow:inset 2px 0 var(--accent)}
+button.fu-row[aria-pressed=true]>span{color:var(--accent)}
+.fu-row b{font-size:14px}
+.fu-row b:nth-child(2){color:#bcc9d8}
+.fu-footer{border-top:1px solid var(--line);padding:14px 24px;gap:24px;justify-content:space-between}
+.fu-footer p{font-size:13px;max-width:620px;line-height:1.45;color:#aabacf}
+.fu-footer button:disabled{opacity:.42;cursor:default}
+@media(min-width:821px) and (max-height:820px){
+  .futures header{padding-block:7px}
+  .fu-top,.fu-footer{padding-block:8px}
+  .fu-editor,.fu-results{padding-block:10px}
+  .fu-plot{height:130px}
+  .fu-data{min-height:405px}
+  .fu-row{height:27px}
+  .fu-range{margin-bottom:9px}
+  .fu-presets{margin:5px 0 10px}
+  .fu-group{margin-bottom:10px}
+}
+@media(max-width:980px){
+  .fu-editor,.fu-results{padding-inline:13px}
+  .fu-presets button,.fu-range{font-size:12px}
+  .fu-row b{font-size:12px}
+}
+@media(max-width:820px){
+  .fu-columns{display:block}
+  .fu-top{padding:10px 14px;flex-wrap:wrap;gap:8px}
+  .fu-editor{border:0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 18px;padding-block:6px 12px}
+  .fu-editor>*:not(.fu-range){grid-column:span 2}
+  .fu-group,.fu-range,.fu-presets{margin:0}
+  .fu-presets{grid-template-columns:repeat(4,1fr)}
+  .fu-head{font-size:14px}
+  .fu-focus{display:flex;align-items:center;gap:8px;font-size:12px}
+  .fu-focus select{flex:1;margin:0;font-size:12px}
+  .fu-footer{padding:12px;gap:12px;flex-wrap:wrap}
+  .fu-footer button{width:100%}
+  .fu-data{min-height:414px}
+  .fu-results{padding-block:10px}
+  .fu-title{flex-wrap:wrap;gap:6px;font-size:14px}
+  .fu-title b{font-size:12px}
+  .fu-title>span{font-size:15px}
+}
+@media(max-width:620px){
+  .fu-top span{font-size:11px}
+  .fu-top .flag{width:27px}
+  .fu-years{width:100%}
+  .fu-years button{flex:1;padding-inline:0}
+  .fu-range>span{flex-wrap:wrap;gap:0 3px}
+  .fu-range b{display:none}
+  .fu-range input[type=range]{margin-top:3px}
+  .fu-editor{column-gap:12px}
+  .fu-presets{grid-template-columns:repeat(2,1fr)}
+  .fu-presets button{padding-block:5px}
+  .fu-events{display:grid;grid-template-columns:1fr;gap:4px}
+  .fu-events span{min-width:0;font-size:11px}
+  .fu-row,div.fu-row,.fu-row b{font-size:11px;white-space:normal;overflow-wrap:anywhere;letter-spacing:-.3px}
+  .fu-row{grid-template-columns:1.18fr 1fr 1fr .92fr;min-height:36px;height:auto;padding:3px 5px}
+  .fu-plot{height:144px}
+  .fu-tip{top:-46px}
+  .fu-footer p{font-size:12px}
+  .fu-title b{order:3;flex-basis:100%}
+}
+@media(max-width:370px){
+  .fu-range>span{font-size:11px}
+  .fu-top span{order:1}
+  .fu-focus{display:block}
+  .fu-focus select{margin-top:4px}
+}

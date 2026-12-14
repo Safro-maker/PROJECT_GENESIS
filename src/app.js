@@ -87,7 +87,17 @@
     if(focus)c.map.focus(id,rid,town)
     $('countries').querySelector('.current')?.scrollIntoView({block:'nearest'})
   }
-  globalThis.App={choose}
+  function acceptPolicy(patch){
+    c.running=false
+    carry=0
+    c.s.player=c.selected
+    Engine.edit(c.s,c.selected,patch)
+    modal.close()
+    assign('ruler',c.selected)
+    D.layout()
+    toast(t('Программа принята. Игра на паузе.','Policy adopted. Simulation paused.'))
+  }
+  globalThis.App={choose,acceptPolicy}
   const strongest=s=>s.nations.filter(n=>n.alive).sort((a,b)=>b.gdp-a.gdp)[0].id
   function assign(role,id){
     c.role=role
@@ -411,7 +421,7 @@
       if(c.navigation&&['Tab','Space','Enter'].includes(e.code))return
     }
     if(e.code==='Escape'&&!popup.hidden){popup.hidden=true;return}
-    const cmd={Space:'play',ArrowRight:'step',Digit1:'speed:1',Digit2:'speed:3',Digit3:'speed:12',Digit4:'speed:60',KeyM:'nextMode',KeyA:'analytics',KeyH:'history',KeyS:'save',KeyL:'load',KeyF:'fullscreen',Escape:'menu',Tab:'hide',Slash:'keys',Equal:'in',Minus:'out',Digit0:'home',NumpadAdd:'in',NumpadSubtract:'out'}[e.code]
+    const cmd={Space:'play',ArrowRight:'step',Digit1:'speed:1',Digit2:'speed:3',Digit3:'speed:12',Digit4:'speed:60',KeyM:'nextMode',KeyY:'futures',KeyA:'analytics',KeyH:'history',KeyS:'save',KeyL:'load',KeyF:'fullscreen',Escape:'menu',Tab:'hide',Slash:'keys',Equal:'in',Minus:'out',Digit0:'home',NumpadAdd:'in',NumpadSubtract:'out'}[e.code]
     if(cmd&&(c.playing||['fullscreen','load','keys'].includes(cmd))){
       e.preventDefault()
       if(!e.repeat||['step','in','out'].includes(cmd))run(cmd).catch(report)
